@@ -8,6 +8,19 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.9] - 2026-12-03
+
+### Changed
+
+- **The no-probe rule now forbids the sweep it was meant to stop.** 1.12.8
+  allowed "one small request" per check, which reads as a licence to bracket a
+  limit with a series of payloads — and that is what happened while sizing the
+  400k window, a dozen large calls to learn numbers the gateway's own metadata
+  already exposed. `AGENTS.md` now says: read the value first (`/v1/models`,
+  `omp models`, provider docs), and if a live call is genuinely unavoidable it
+  is exactly one, at the size that must work — no sweep, no bisect, no call per
+  candidate model — with the cost stated before anything larger.
+
 ## [1.12.8] - 2026-12-03
 
 ### Changed
