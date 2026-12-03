@@ -1,0 +1,11 @@
+# Default options for every `stow` invocation from this repo. stow reads
+# .stowrc from the CURRENT directory, which is why bootstrap.sh,
+# sync-dotfiles.sh and scripts/validate.sh all cd into the repo first.
+#
+# .DS_Store is Finder cruft: never tracked, never wanted in $HOME. Without this
+# a single Finder browse of a package makes the next `stow <pkg>` abort with
+# "cannot stow .../.DS_Store over existing target .DS_Store" and every later
+# package in the run never lands. validate.sh asserts this by planting a
+# .DS_Store in each package and in its scratch target: drop this line and that
+# gate fails instead of silently passing.
+--ignore=\\.DS_Store

@@ -53,6 +53,11 @@ top-level directory.
 (databases, sessions, credentials), so they must be stowed with `--no-folding`
 (handled by `bootstrap.sh` and `sync-dotfiles.sh` via `STOW_NO_FOLDING`).
 
+`.stowrc` at the repo root sets defaults for every `stow` run (the scripts and
+`scripts/validate.sh` both `cd` there first): it ignores macOS `.DS_Store`,
+which is never tracked and would otherwise abort a real restow after one Finder
+browse of a package.
+
 **DeepSeek Harness (`dsh`)** is pinned by `bootstrap.sh` and set up as the
 long-term replacement for `omp`. The home-level patch is stowed and each
 profile's config is seeded from the repo; the swarm and kanban are

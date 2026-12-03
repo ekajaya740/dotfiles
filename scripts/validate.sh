@@ -241,7 +241,27 @@ fi
 note "stow --simulate"
 if command -v stow >/dev/null 2>&1; then
     scratch="$(mktemp -d)"
-    trap 'rm -rf "$scratch"' EXIT
+    # Plant the cruft a Finder browse leaves behind — in the target AND in each
+    # package. Without the repo's .stowrc ignoring it, every package then
+    # aborts with "cannot stow .../.DS_Store over existing target .DS_Store".
+    # A target-only plant proves nothing: no tracked package ships the file, so
+    # the conflict never materialises on a fresh clone and CI stays green while
+    # the real restow fails. Both plants are removed on exit.
+    planted=()
+    cleanup_stow_fixture() {
+        rm -rf "$scratch"
+        [ "${#planted[@]}" -gt 0 ] && rm -f "${planted[@]}"
+        return 0
+    }
+    trap cleanup_stow_fixture EXIT
+    : > "$scratch/.DS_Store"
+    for pkg in "${STOW_PACKAGES[@]}"; do
+        [ -d "$pkg" ] || continue
+        # Leave a real Finder file alone; only a fixture we created is removed.
+        [ -e "$pkg/.DS_Store" ] && continue
+        : > "$pkg/.DS_Store"
+        planted+=("$pkg/.DS_Store")
+    done
 
     stow_bad=0
     for pkg in "${STOW_PACKAGES[@]}"; do

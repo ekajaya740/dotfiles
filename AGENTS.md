@@ -23,6 +23,7 @@ This document provides guidelines for AI agents and automation tools working wit
 ├── claude/.claude/             → ~/.claude (deployed by claude/install.sh, NOT stowed)
 ├── LOCAL-CONFIG.md             → tracked note: what lives outside the repo, and how to promote it
 ├── hypr-lua/omarchy4/          → no config; Omarchy 4 Lua port (not stowed)
+├── .stowrc                     → stow defaults for every run from here (ignores .DS_Store)
 ├── scripts/validate.sh         → the check suite; CI runs this exact script
 ├── scripts/release_dotfiles.py → tags CHANGELOG.md versions (see CI and Releases)
 ├── CHANGELOG.md                → drives releases; newest version first
@@ -109,6 +110,14 @@ It runs, fail-closed:
 The severity is passed explicitly because older ShellCheck builds ignore
 `severity` in `.shellcheckrc`, and a gate that silently reports nothing is worse
 than no gate. Do not add `|| true` to any check here.
+
+The `stow --simulate` pass plants a `.DS_Store` in each package and in its
+scratch target, then asserts every package still simulates clean. That cruft is
+Finder junk, never tracked, and one browse of a package makes a real `stow`
+abort with `cannot stow .../.DS_Store over existing target .DS_Store` — so the
+fixture is what makes the check bite. The ignore itself lives in the repo's
+`.stowrc`, the one file stow reads for every run from here, so it covers
+`bootstrap.sh`, `sync-dotfiles.sh` and a hand-run `stow` alike.
 
 For spot checks:
 

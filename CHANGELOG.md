@@ -8,6 +8,22 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.7] - 2026-12-03
+
+### Fixed
+
+- **One Finder browse could block every restow.** macOS drops a `.DS_Store` into
+  any package directory you open, and `stow` then aborts the whole package —
+  `cannot stow dotfiles/dsh/.DS_Store over existing target .DS_Store` — which
+  `sync-dotfiles.sh` reported as `WARN: stow dsh failed`. `validate.sh` could
+  not catch it before: it simulated into an empty temp directory, so no package
+  shipped the file the conflict needs and CI stayed green while the real restow
+  failed. A tracked `.stowrc` at the repo root now sets `--ignore=\\.DS_Store`
+  for every `stow` run from here (both installers and the validator already `cd`
+  into the repo, which is where stow looks for it), and the validator plants
+  that file in each package before simulating, so deleting the ignore turns the
+  build red.
+
 ## [1.12.6] - 2026-12-03
 
 ### Changed
