@@ -6,9 +6,10 @@ heading in CHANGELOG.md. Compare it against the tags that already exist: if
 that version has no tag yet, it has been bumped and is due for a release.
 
     python3 scripts/release_dotfiles.py --check
-        Print what would be released and exit. Writes nothing. Exits 1 if
-        something is due or the changelog is malformed, so a workflow can use
-        it as a gate.
+        Print what would be released and exit. Writes nothing, and exits 0
+        whether or not a release is due; it exits non-zero only when the
+        changelog is malformed. `scripts/validate.sh` relies on that: it uses
+        the call as a parse gate, not as a "release pending" signal.
 
     python3 scripts/release_dotfiles.py --tag
         Create the annotated tag locally (no push; the workflow pushes).
