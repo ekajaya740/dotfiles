@@ -105,7 +105,7 @@ It runs, fail-closed:
    these has been off-by-default at least once and each fails silently, so a
    regression has to break the build rather than quietly re-add tokens to every
    request.
-5. **`stow --simulate`** of all eight packages into a scratch target — proves
+5. **`stow --simulate`** of every stowed package into a scratch target — proves
    every tracked file still maps to a real destination, without touching `$HOME`.
 6. **`release_dotfiles.py --check`**, which also validates `CHANGELOG.md`.
 
@@ -1324,13 +1324,14 @@ Or run `bootstrap.sh` which handles all of the above automatically.
 ## Agent Skills
 
 Third-party skills (currently [`mattpocock/skills`](https://github.com/mattpocock/skills))
-are installed into `.agents/skills/` and loaded by omp from there.
+live in the separate collection repo, and omp loads them from
+`~/.agents/skills` — a symlink into that repo.
 
 **Nothing about them is tracked in this repo.** Upstream is MIT, but vendoring
-someone else's skills into this public repo is a redistribution we do not want,
-so `.agents/skills/` is in `.gitignore` and the working tree keeps the files
-while git ignores them. The install lock is not tracked here either — this repo
-is dotfiles, not the skills collection.
+someone else's skills into this public repo is a redistribution we do not want.
+`.agents/skills/` stays in `.gitignore` as a guard so a stray `skills add` run
+from this directory cannot commit them. The install lock is not tracked here
+either — this repo is dotfiles, not the skills collection.
 
 ### Where skills are actually managed
 

@@ -112,7 +112,7 @@ subset never unlinks the packages you left out.
 - `claude/.claude/mcp.json.template` -> merged into `~/.claude.json` by `claude/install.sh` (user-scope MCP servers)
 - `9router/export.sh` -> refreshes `9router/config-export.json`, an auto-exported snapshot of the 9Router gateway
 - `hypr-lua/omarchy4/` -> Omarchy 4 Lua port (not yet stowed)
-- `.agents/skills/` -> **not tracked** (third-party agent skills; managed in the separate `ekajaya740/skills` collection repo — see *Agent Skills* below)
+- `~/.agents/skills` (a symlink to the separate `ekajaya740/skills` collection repo) -> **not tracked**; third-party agent skills, see *Agent Skills* below
 
 ### Repo tooling and CI
 
@@ -321,7 +321,7 @@ make validate          # or: ./scripts/validate.sh
 ```
 
 It runs ShellCheck over the shell scripts, parses every JSON and YAML config,
-dry-runs `stow` for all eight packages, and validates `CHANGELOG.md`. Every check
+dry-runs `stow` for every stowed package, and validates `CHANGELOG.md`. Every check
 is fail-closed — a missing tool or a broken file exits non-zero.
 
 ### Cutting a release
