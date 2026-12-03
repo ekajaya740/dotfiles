@@ -40,6 +40,7 @@ top-level directory.
 - `omp/.omp/agent/models.yml` -> `~/.omp/agent/models.yml` (custom providers & models)
 - `omp/.omp/agent/mcp.json` -> `~/.omp/agent/mcp.json` (MCP servers)
 - `pi/.pi/agent/mcp.json` -> `~/.pi/agent/mcp.json` (MCP servers for the `pi-mcp-extension`)
+- `pi/.pi/agent/models.json` -> `~/.pi/agent/models.json` (provider + model declarations)
 - `dsh/.dsh/cordis.patch.yml` -> `~/.dsh/cordis.patch.yml` (DeepSeek Harness home-level patch; stow with `--no-folding`)
 - `dsh/.config/systemd/user/`, `dsh/bin/dsh-web-cookie-refresh` -> `~/.config/systemd/user/`, `~/bin/` (web profile unit + daily cookie re-mint)
 - `dsh/.dsh-superagent-personal/cordis.patch.yml` -> `~/.dsh-superagent-personal/cordis.patch.yml` (second instance's home patch; stowed with `--no-folding`)

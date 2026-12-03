@@ -17,7 +17,7 @@ This document provides guidelines for AI agents and automation tools working wit
 ├── vim/.vimrc, vim/.vim/       → ~/.vimrc, ~/.vim
 ├── opencode/.config/opencode/  → ~/.config/opencode/
 ├── omp/.omp/agent/             → ~/.omp/agent (config + models only; --no-folding)
-├── pi/.pi/agent/               → ~/.pi/agent (mcp.json only; --no-folding)
+├── pi/.pi/agent/               → ~/.pi/agent (mcp.json + models.json; --no-folding)
 ├── dsh/.dsh/                   → ~/.dsh (DeepSeek Harness home patch; --no-folding)
 ├── omarchy/.config/hypr/       → ~/.config/hypr (Hyprland/Omarchy; Arch-only, stow manually)
 ├── claude/.claude/             → ~/.claude (deployed by claude/install.sh, NOT stowed)
@@ -326,10 +326,19 @@ cd ~/dotfiles && stow <package>
 
 All AI model traffic goes through the **9router** gateway (`https://ai.workofekajaya.com/v1`, an OpenAI-compatible proxy). Models are declared in `omp/.omp/agent/models.yml` and referenced as `9router/<model-id>`. The gateway's own config is host-side, not tracked — see *Local config*.
 
+Two more providers are declared beside it, **neither of which is a default**:
+`shiteru` (`https://ai.shiteru.id/v1`) and `orcarouter`
+(`https://api.orcarouter.ai/v1`, OpenAI-compatible, key from
+`ORCAROUTER_API_KEY`). OrcaRouter carries Claude, GPT-5.6, Gemini, Grok and
+DeepSeek entries, each declared with a real `cost` block and a positive
+`contextWindow` - the same rule `validate.sh` enforces for 9router, because omp
+compacts on a fictional ceiling otherwise.
+
 **Exception: `dsh` is not on 9router by default.** It ships pointing at
 DeepSeek's official API with `DEEPSEEK_API_KEY`, per the "direct key first"
 choice — see the dsh *Model Routing and Gateways* section for the 9router
-recipe. Every other harness (omp, opencode) rides 9router.
+recipe. Every other harness (omp, opencode, pi) has 9router plus these extra
+routes declared; only omp's `modelRoles` actually selects one.
 
 | Role | Model | Purpose |
 |------|-------|---------|
@@ -1274,9 +1283,15 @@ the `claude` CLI live in `~/.claude/plugins` (machine-local, untracked).
 
 ## Pi Coding Agent
 
-`pi/.pi/agent/mcp.json` → `~/.pi/agent/mcp.json` is the only tracked file. It
-is read by the `pi-mcp-extension`; that extension and every other Pi plugin
-live in `~/.pi/agent/npm/` and are machine-local.
+`pi/.pi/agent/models.json` → `~/.pi/agent/models.json` and
+`pi/.pi/agent/mcp.json` → `~/.pi/agent/mcp.json` are the tracked files. The MCP
+file is read by the `pi-mcp-extension`; that extension and every other Pi plugin
+live in `~/.pi/agent/npm/` and are machine-local. The model file declares the
+`ollama`, `jatevo` and `orcarouter` providers; Pi *reads* it and keeps UI state
+in `models-store.json` beside it, so a symlink is safe. A plugin whose package
+disappears upstream must be dropped from `settings.json`'s `packages` list - a
+dead entry aborts every `pi` invocation with
+`Cannot find module .../extensions/<name>`.
 
 `--no-folding` is required, not cosmetic: `~/.pi/agent` also holds `auth.json`,
 `sessions/` and `npm/`, so a plain `stow pi` on a host without an existing
@@ -1337,6 +1352,10 @@ export NINEROUTER_API_KEY="your-key"   # add to ~/.zshenv.local
 The gateway's own config is not tracked here; see *Local config*.
 
 Or run `bootstrap.sh` which handles all of the above automatically.
+
+Optional extra provider keys, neither one a default: `SHITERU_API_KEY` and
+`ORCAROUTER_API_KEY`, same `~/.zshenv.local`. Without a key the route stays
+declared and every request to it fails auth.
 
 ## Agent Skills
 

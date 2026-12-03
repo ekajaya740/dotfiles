@@ -8,6 +8,33 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.10] - 2026-12-03
+
+### Added
+
+- **OrcaRouter in omp, OpenCode and Pi (not Claude Code).** The
+  OpenAI-compatible gateway at `https://api.orcarouter.ai/v1` is now a declared
+  provider in all three harnesses, keyed from `ORCAROUTER_API_KEY`, with six
+  representative models (Claude Sonnet/Opus 5, GPT-5.6 Sol, Gemini 3.1 Pro,
+  DeepSeek V4 Pro, Grok 4.6). It is a route, not a default: omp's `modelRoles`,
+  OpenCode's `model`/`small_model` and dsh's `agent-default-model` all still
+  select 9router combos, so nothing changes until a model is named explicitly.
+  Every entry carries a real `cost` block and a positive `contextWindow`, which
+  is what keeps omp from compacting on a fictional ceiling.
+- **`pi/.pi/agent/models.json` is tracked now.** Pi reads that file and keeps
+  its own UI state in `models-store.json` beside it, so the symlink is safe -
+  the previous `mcp.json`-only rule was an assumption, not a constraint.
+- **OrcaRouter in dsh's home patch.** One `llm-pi-ai` row registers the route
+  for every profile under `~/.dsh`; `llm-pi-ai` was mounted dormant (zero
+  routes) until a `providers` map supplied one.
+
+### Fixed
+
+- **`pi` aborted on every invocation.** `settings.json` still listed
+  `extensions/pi-notify-pp`, which this repo deleted upstream, so the CLI died
+  with `Cannot find module .../extensions/pi-notify-pp`. The dead entry is gone
+  from the machine-local settings file.
+
 ## [1.12.9] - 2026-12-03
 
 ### Changed
