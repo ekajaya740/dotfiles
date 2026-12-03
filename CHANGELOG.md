@@ -18,7 +18,20 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   leaves `zsh/.zshenv`. The `cordis.patch.yml` shape check, the telemetry
   opt-out assertions and the `stow dsh` profile assertion leave `validate.sh`
   with it, so the YAML section is back to a plain `safe_load` with no `!!js`
-  loader. Live `~/.dsh` state was left in place, not deleted.
+  loader.
+- **The local install too.** All three mise versions are uninstalled (`dsh` is
+  off `PATH`, its shim and the pin in `~/.config/mise/config.toml` gone), and
+  `~/.dsh`, `~/.dsh-superagent-personal` and `~/.config/dsh` are deleted. A
+  pre-removal copy of the repo tree and both harness homes is at
+  `~/.dsh-removal-backup/20261204-001203`.
+
+### Fixed
+
+- **`validate.sh` printed two `command not found` lines on every run.** The
+  comment above the opencode limit check used backticks around `limit.input`
+  and `limit.context` inside a double-quoted `python3 -c "…"` string, so bash
+  ran them as command substitution before Python saw them. Comment-only, so the
+  check itself was never wrong.
 
 ## [1.12.13] - 2026-12-03
 
