@@ -17,11 +17,11 @@ This document provides guidelines for AI agents and automation tools working wit
 ├── vim/.vimrc, vim/.vim/       → ~/.vimrc, ~/.vim
 ├── opencode/.config/opencode/  → ~/.config/opencode/
 ├── omp/.omp/agent/             → ~/.omp/agent (config + models only; --no-folding)
-├── pi/.pi/agent/               → ~/.pi/agent (mcp.json + extensions/pi-notify-pp)
+├── pi/.pi/agent/               → ~/.pi/agent (mcp.json only; --no-folding)
 ├── dsh/.dsh/                   → ~/.dsh (DeepSeek Harness home patch; --no-folding)
 ├── omarchy/.config/hypr/       → ~/.config/hypr (Hyprland/Omarchy; Arch-only, stow manually)
 ├── claude/.claude/             → ~/.claude (deployed by claude/install.sh, NOT stowed)
-├── 9router/                    → no config; export.sh refreshes config-export.json
+├── <thing>.local               → gitignored pointer to local config for anything not tracked
 ├── hypr-lua/omarchy4/          → no config; Omarchy 4 Lua port (not stowed)
 ├── scripts/validate.sh         → the check suite; CI runs this exact script
 ├── scripts/release_dotfiles.py → tags CHANGELOG.md versions (see CI and Releases)
@@ -38,7 +38,7 @@ different sync rules and different failure modes.
 |----------|----------|------------|-----------|
 | **Agent harness** (stowed) | `omp`, `opencode`, `pi`, `dsh` | Config for an AI coding/chat harness | Stow the *config only*. The harness's own state (sessions, DBs, plugins, caches) stays machine-local — see each section below. |
 | **Other** (stowed) | `nvim`, `tmux`, `zsh`, `vim`, `omarchy` | Editor, multiplexer, shell, WM | Straight stow; these own their whole config dir. |
-| **Deployed / not stowed** | `claude`, `9router`, `hypr-lua` | Installer scripts, config backups, unshipped ports | Never stowed. Run the package's own script (`claude/install.sh`) or refresh tooling (`9router/export.sh`). |
+| **Deployed / not stowed** | `claude`, `hypr-lua` | Installer scripts, unshipped ports | Never stowed. Run the package's own script (`claude/install.sh`). |
 
 `omarchy` is stowed by hand on Arch/Omarchy hosts only — it is deliberately
 absent from `ALL_PACKAGES` in `scripts/packages.sh`, because `~/.config/hypr` is
@@ -76,6 +76,7 @@ alters what this repo *contains* must update the docs that describe it:
 | Config file path or filename | every section and layout listing that names it |
 | New harness / tool / section | a `##` section in `AGENTS.md` and a line in `README.md` |
 | A check added to `scripts/validate.sh` | the [Validation Checklist](#validation-checklist) here, and the CI section below |
+| Pointer added or removed (`<thing>.local`) | the *Local config pointers* table and `README.md`'s not-stowed list |
 
 Never leave a doc describing a package, role, or path that no longer exists —
 stale docs are worse than none, because agents act on them.
@@ -95,16 +96,14 @@ It runs, fail-closed:
 2. **JSON** parse of every tracked `*.json` / `*.json.template`.
 3. **YAML** parse of every tracked `*.yml` / `*.yaml` (workflows excluded).
 4. **Harness invariants** — the settings that make the cheap path cheap, asserted
-   by value rather than by shape: `rtkEnabled: true` and
-   `comboStrategy: "fallback"` in `9router/config-export.json`, no
-   `comboStrategies` entry naming a combo that does not exist and none still on
-   the smart router, omp's seven
-   `skills.enable*` flags all `false`, `modelRoles.smol`/`tiny` on the `smol`
-   combo, `compaction.thresholdPercent <= 70`, and every `9router` entry in
-   `models.yml` carrying `contextWindow: 200000` plus a `cost` block. Each of
-   these has been off-by-default at least once and each fails silently, so a
-   regression has to break the build rather than quietly re-add tokens to every
-   request.
+   by value rather than by shape: omp's seven `skills.enable*` flags all
+   `false`, `modelRoles.smol`/`tiny` on the `smol` combo, and
+   `compaction.thresholdPercent <= 70`. Each of these has been off-by-default
+   at least once and each fails silently, so a regression has to break the
+   build rather than quietly re-add tokens to every request. The 9router
+   gateway settings are **not** validated here: that config now lives outside
+   this repo, behind the gitignored `9router.local` pointer (see the OMP
+   section).
 5. **`stow --simulate`** of every stowed package into a scratch target — proves
    every tracked file still maps to a real destination, without touching `$HOME`.
 6. **`release_dotfiles.py --check`**, which also validates `CHANGELOG.md`.
@@ -291,25 +290,64 @@ cd ~/dotfiles && stow <package>
 
 All AI model traffic goes through the **9router** gateway (`https://ai.workofekajaya.com/v1`, an OpenAI-compatible proxy). Models are declared in `omp/.omp/agent/models.yml` and referenced as `9router/<model-id>`.
 
-`ai.workofekajaya.com` must resolve to the **public** address
-the host's public address; it carried a `<tailnet-v4>` A record until 2026-10-26, which
-has no public route, so every off-tailnet consumer of that base URL hung until
-`ERR_CONNECTION_TIMED_OUT`. It and `9router.workofekajaya.com` serve the same
-upstream (`127.0.0.1:20128`); keep the two vhosts in sync. Note that the app
-binds `0.0.0.0:20128` despite the unit's `HOSTNAME=127.0.0.1`, so
-`9router-firewall.service` (iptables `REJECT` on eth0, enabled) is the only
-thing keeping that port off the internet. It is a system unit, so unlike the
-vhosts it is **not** stowed; its tracked copy lives at
-`9router/etc/systemd/system/9router-firewall.service` and must be re-installed
-by hand:
+### Local config pointers: `*.local`
 
-```bash
-sudo cp 9router/etc/systemd/system/9router-firewall.service /etc/systemd/system/
-sudo systemctl daemon-reload && sudo systemctl enable --now 9router-firewall
+Not everything configurable here belongs in git. A service on one host, an
+app's own settings tree, a scratch copy being trialled — those are real config,
+and they should still be findable from this repo. The convention is a
+**root-level `*.local` symlink**:
+
+```
+~/dotfiles/<thing>.local  →  wherever that thing's config lives  (gitignored)
 ```
 
-A rebuild that drops this unit reopens `0.0.0.0:20128` to the internet, because
-the app ignores `HOSTNAME` and binds all interfaces.
+`/*.local` is in `.gitignore`, so the link never ships and nothing dangles for
+anyone else. Nothing reads these links either: stow does not see them, no
+script sources them. They exist so an agent or a human can start from this
+repo, find the live config for *this* machine, and know where a candidate
+would land if it were promoted into a tracked package. Create one with:
+
+```bash
+cd ~/dotfiles && ln -sfn "$HOME/<where-it-lives>" <thing>.local
+```
+
+Current pointers:
+
+| Pointer | Points at | Notes |
+|---|---|---|
+| `9router.local` | `~/9router-config` — the gateway-side config extracted from the retired tree | see below |
+
+A pointer is a **candidate**, not a mirror: point it at wherever that config
+should live on this machine (the install tree, a scratch dir, a checkout), and
+treat it as the staging area. When a piece of it stabilises enough to be
+portable (host-specific bits moved into a globbed snippet or a template,
+secrets referenced by env var), promote that piece into a tracked package. Never
+track the pointer itself, and never let a doc describe a pointer that no longer
+exists.
+
+#### `9router.local`
+
+The gateway's own config — nginx vhosts, the firewall unit, the exported
+settings snapshot, the export/enforcement scripts — is host-side and is **not
+tracked here**. It used to live in a tracked `9router/` tree; that was removed
+because it only applies to the one host running the gateway, and a public repo
+is the wrong place for machine-specific listeners and service units. The
+pointer keeps it reachable from the tree. The retired tree was extracted to
+`~/9router-config` on this machine, and the pointer targets it:
+
+```bash
+cd ~/dotfiles && ln -sfn "$HOME/9router-config" 9router.local
+```
+
+Two things from the old tree are worth re-applying by hand on a gateway host,
+because losing them is an exposure rather than a broken feature:
+
+- a firewall unit that REJECTs public `:20128` on `eth0` — the app ignores its
+  unit's `HOSTNAME` and binds `0.0.0.0`, so that unit is the only thing keeping
+  the admin port off the internet;
+- an `ensure-settings` script that writes `rtkEnabled: true` and
+  `comboStrategy: "fallback"` into the live settings blob (both are silent when
+  absent, and `mergeWithDefaults` never writes defaults back).
 
 **Exception: `dsh` is not on 9router by default.** It ships pointing at
 DeepSeek's official API with `DEEPSEEK_API_KEY`, per the "direct key first"
@@ -731,8 +769,8 @@ The provider route name `deepseek-official` is hardcoded in
 
 **The `[DONE]` sentinel is not a constraint here.** 9router's translated
 `/v1/messages` streams close on `event: message_stop` without a
-`data: [DONE]` sentinel, and `9router/README.md` records that as a gateway bug
-worth a rebuild. It does not affect dsh on the pinned release: the
+`data: [DONE]` sentinel — a known gateway bug worth a rebuild (notes live
+behind `9router.local`). It does not affect dsh on the pinned release: the
 `@deepseek-ai/dsh-llm-deepseek` parser terminates on `message_stop` and throws
 `STREAM_CLOSED` only when that event is missing — the string
 `without [DONE]` appears nowhere in the installed dsh. Verified end to end
@@ -1051,7 +1089,8 @@ missing — it is answered by the *public* block, which keeps `auth_basic`. The
 regression is a Basic-auth prompt on the passwordless URL, not a dead listener;
 `nginx -t` passes either way, because a glob matching nothing is legal. Write
 `dsh/etc/nginx/snippets/dsh-tailnet.conf.example` first, then install the vhost.
-Same for the 9router vhost and `ai-tailnet-*.conf`.
+The 9router vhosts are host-side config now (see `9router.local`), so they are
+not installed from this repo.
 
 `dsh-web-cookie.service` runs `~/bin/dsh-web-cookie-refresh` — the stow link into
 this repo — so there is no copy to place under `/usr/local/bin`. A copy there
@@ -1186,7 +1225,7 @@ was removed. What remains is the gateway side plus one MCP entry:
 | Part | Location | Synced? |
 |------|----------|---------|
 | MCP server entry (`jev` → `@jkudish/jev-mcp`) | `opencode/.config/opencode/opencode.json` | ✅ stowed |
-| `judge` model alias | `9router/config-export.json` (`modelAliases`) | ✅ gateway-side |
+| `judge` model alias | the gateway's own config, behind `9router.local` | ❌ gateway-side |
 
 It is deliberately **not** in `omp/.omp/agent/mcp.json`: omp carries its own Jev
 integration instead, and a second entry would duplicate the same decision
@@ -1238,31 +1277,16 @@ was removed with the jev CLI: its `PreToolUse` hook and `/jev` MCP server both
 depended on a binary that had become a dangling symlink. Plugins installed by
 the `claude` CLI live in `~/.claude/plugins` (machine-local, untracked).
 
-## Pi Coding Agent Extensions
+## Pi Coding Agent
 
-### pi-notify-pp
-
-[Pi Notify++](https://github.com/kim0/pi-notify-pp) sends native terminal notifications when the Pi agent completes a turn. Uses OSC 777 escape sequences (supported by Ghostty, iTerm2, rxvt-unicode, Kitty).
-
-**Location**: `pi/.pi/agent/extensions/pi-notify-pp/` → `~/.pi/agent/extensions/pi-notify-pp/`
-
-Features:
-- **Smart status**: ✅ success, ❌ error, ⚠️ truncated
-- **Time-aware**: Duration shown only for tasks >1 minute
-- **Contextual metadata**: Tool count, last action, error details, session name
-- **Click-to-focus**: Clicking the notification brings the terminal to foreground
-
-**Stowing**:
-```bash
-cd ~/dotfiles && stow --no-folding pi
-```
+`pi/.pi/agent/mcp.json` → `~/.pi/agent/mcp.json` is the only tracked file. It
+is read by the `pi-mcp-extension`; that extension and every other Pi plugin
+live in `~/.pi/agent/npm/` and are machine-local.
 
 `--no-folding` is required, not cosmetic: `~/.pi/agent` also holds `auth.json`,
-`sessions/` and `npm/`, so a plain `stow pi` on a host without an
-existing `~/.pi/agent` folds the directory into one symlink and Pi writes that
-state into this repo. `pi` is in `STOW_NO_FOLDING`.
-
-**Editing**: Modify `index.ts` in the repo to change icons, thresholds, or formatting. Changes apply immediately via symlink.
+`sessions/` and `npm/`, so a plain `stow pi` on a host without an existing
+`~/.pi/agent` folds the directory into one symlink and Pi writes that state
+into this repo. `pi` is in `STOW_NO_FOLDING`.
 
 ## Neovim Plugin Notes
 
@@ -1316,8 +1340,8 @@ After stowing, run these on each new machine:
 export NINEROUTER_API_KEY="your-key"   # add to ~/.zshenv.local
 ```
 
-The pi-notify-pp extension path is already in `omp/.omp/agent/config.yml` as `~/dotfiles/...`
-(portable — omp expands `~`, but NOT `$HOME`; do not rewrite it with `omp config set`).
+The gateway's own config is not tracked here — see the `9router.local` pointer
+in the OMP section.
 
 Or run `bootstrap.sh` which handles all of the above automatically.
 

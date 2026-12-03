@@ -7,8 +7,9 @@
 # only.
 #
 # Not a stow package: omarchy is stowed by hand on Arch/Omarchy hosts, because
-# ~/.config/hypr is meaningless on macOS. claude/9router/hypr-lua are
-# deployed by their own scripts, never stowed.
+# ~/.config/hypr is meaningless on macOS. claude/hypr-lua are deployed by their
+# own scripts, never stowed. The 9router gateway config is not in this repo at
+# all (see the `9router.local` pointer documented in AGENTS.md).
 # ─────────────────────────────────────────────────────────────
 
 # Every package the scripts may stow, in a stable order. resolve_selection()

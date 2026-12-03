@@ -48,8 +48,6 @@ skills:
     - loopx*
     - jev-*
 setupVersion: 2
-extensions:
-  - ~/dotfiles/pi/.pi/agent/extensions/pi-notify-pp/index.ts
 cycleOrder:
   - default
   - smol

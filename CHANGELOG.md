@@ -26,14 +26,28 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `sync-dotfiles.sh`, `.gitignore` and the docs drop their pen and jev wiring.
   `bootstrap.sh`'s fold-hazard check now covers `~/.omp`, `~/.dsh` and `~/.pi`
   instead of the removed `~/.pencil`.
+- **The `9router/` tree is gone.** Its vhosts, firewall unit, settings snapshot
+  and export/enforcement scripts were host-side config for the one box that
+  runs the gateway, so they are no longer tracked. `bootstrap.sh` stops
+  enforcing the gateway settings, and `scripts/validate.sh` no longer asserts
+  `rtkEnabled`/`comboStrategy`/combo names out of the removed snapshot.
+- **A `*.local` pointer convention replaces per-service tracked backups.** A
+  root-level `<thing>.local` symlink (gitignored) points at config that lives
+  outside this repo and is a candidate for promotion into a tracked package.
+  `9router.local` is the first one; its target is `~/9router-config`, the
+  retired tree extracted locally. See *Local config pointers* in `AGENTS.md`.
+- **`pi-notify-pp` is removed.** The vendored extension under
+  `pi/.pi/agent/extensions/` is gone, and so is its `extensions:` entry in
+  `omp/.omp/agent/config.yml` and the `bun` note in `bootstrap.sh`'s summary.
+  Pi still gets `mcp.json`; extensions are machine-local now.
 
 ### Changed
 
 - **`jev-mcp` survives the `jev/` removal.** The MCP server opencode registers
   (`@jkudish/jev-mcp`, `JEV_MCP_MODEL: judge`) is separate machinery from the
   deleted installer, and it still resolves through the gateway's `judge` alias
-  in `9router/config-export.json`. `AGENTS.md` documents exactly that much and
-  no longer promises an `omp-jev` install step.
+  in the gateway's own config (behind the `9router.local` pointer). `AGENTS.md`
+  documents exactly that much and no longer promises an `omp-jev` install step.
 
 ## [1.11.0] - 2026-11-11
 

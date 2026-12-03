@@ -130,7 +130,12 @@ dsh/.config/dsh/web.env
 # Machine-local nginx listeners: the tracked vhosts `include` a per-host snippet
 # glob, so a tailnet/LAN address never lands in the repo.
 dsh/etc/nginx/snippets/dsh-tailnet-*.conf
-9router/etc/nginx/snippets/ai-tailnet-*.conf
+
+# Local config pointers: a root-level `<thing>.local` symlink points at config
+# that lives outside this repo (a service on one host, an app's own settings
+# tree) and is a candidate for promotion into a tracked package later. Never
+# tracked — see "Local config pointers" in AGENTS.md.
+/*.local
 
 hypr-lua/fix-snapper.sh
 

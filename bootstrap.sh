@@ -407,11 +407,6 @@ setup_neovim() {
 setup_machine_specific() {
     info "Applying machine-specific agent config..."
 
-    # OMP: pi-notify-pp extension path is already portable (~/dotfiles/...) in the
-    # tracked omp/.omp/agent/config.yml — omp expands ~, so no per-machine rewrite
-    # is needed. Running `omp config set extensions` here would clobber it with a
-    # machine-absolute path (writes through the stow symlink into the repo file).
-
     # Claude Code: user-scope MCP servers live in ~/.claude.json, which also
     # holds OAuth tokens and project state, so it is merged (not stowed).
     if [[ -f "$DOTFILES_REPO/claude/install.sh" ]]; then
@@ -427,18 +422,9 @@ setup_machine_specific() {
         bash "$DOTFILES_REPO/dsh/install.sh" || warn "dsh wiring had errors (non-fatal)"
     fi
 
-    # 9router: enforce the two settings that decide whether the gateway is
-    # cheap. `settingsRepo.js` defaults `rtkEnabled` to true, but the chat
-    # handler reads the STORED blob and `mergeWithDefaults` never writes
-    # defaults back, so a settings row older than RTK runs with it off and
-    # nothing says so. Same for `comboStrategy`: absent means `fallback`, and
-    # every failover then re-pays the prompt cache. Idempotent, and it skips
-    # cleanly when the gateway is not up yet (fresh machine, service not
-    # started), which is why a failure here is a warning, not an abort.
-    if [[ -f "$DOTFILES_REPO/9router/ensure-settings.py" ]] && has_cmd python3; then
-        python3 "$DOTFILES_REPO/9router/ensure-settings.py" \
-            || warn "9router settings not enforced (gateway down or write rejected)"
-    fi
+    # Config that lives outside this repo (a service on one host, an app's own
+    # settings tree) is exposed by a gitignored `<thing>.local` symlink and
+    # promoted later; see "Local config pointers" in AGENTS.md.
 
     ok "Machine-specific config applied"
 
@@ -617,8 +603,6 @@ main() {
       • For OMP/OpenCode, the config assumes the 9router gateway models.
         Make sure NINEROUTER_API_KEY is set in your environment:
           export NINEROUTER_API_KEY="your-key"
-
-      • For pi-notify-pp, bun is required to run index.ts.
 
     See ~/dotfiles/AGENTS.md for more details.
     ─────────────────────────────────────────────

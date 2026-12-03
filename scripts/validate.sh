@@ -9,7 +9,7 @@
 #   1. ShellCheck on every shell script (severity: warning)
 #   2. JSON parses
 #   3. YAML parses (harness configs)
-#  3b. harness invariants (RTK, combo order, smol roles, catalog, windows)
+#  3b. harness invariants (smol roles, catalog, compaction, windows)
 #   4. stow --simulate for every package, into a scratch target
 #   5. release script can parse CHANGELOG.md
 # ─────────────────────────────────────────────────────────────
@@ -162,51 +162,17 @@ fi
 # ── 3b. Harness invariants ───────────────────────────────────
 # These are the settings that make the cheap path actually cheap. Each one has
 # already been found off-by-default at least once, and each one is silent when
-# wrong: RTK off just re-sends tool output, `smart` instead of `fallback` just
-# spends a judge round trip per turn to re-derive an order that already encodes
-# the policy, and omp re-injecting a 66-skill catalog costs prefix tokens on
-# every single request. Shape checks do not catch any of that, so assert the
-# values.
+# wrong, and omp re-injecting a 66-skill catalog costs prefix tokens on every
+# single request. Shape checks do not catch any of that, so assert the values.
+# The 9router gateway settings are not checked here: that config lives outside
+# this repo now (behind the gitignored `9router.local` pointer).
 note "Harness invariants"
 if python3 -c 'import yaml' 2>/dev/null; then
     if inv="$(python3 -c "
-import json, sys, yaml
+import yaml
 
 problems = []
 
-# 9router: the exported snapshot is the only tracked copy of live settings.
-try:
-    export = json.load(open('9router/config-export.json'))
-except Exception as e:
-    problems.append('config-export.json unreadable: %s' % e)
-else:
-    s = export.get('settings') or {}
-    if s.get('rtkEnabled') is not True:
-        problems.append('9router settings.rtkEnabled must be true (got %r) '
-                        '- RTK tool-output compression is the growth lever'
-                        % (s.get('rtkEnabled'),))
-    if s.get('comboStrategy') != 'fallback':
-        problems.append('9router settings.comboStrategy must be \"fallback\" '
-                        '(got %r) - the smart router picks on vendor names '
-                        'alone, adds a round trip per turn, and cannot be '
-                        'locked by strict because a rejection never writes '
-                        'a sticky entry' % (s.get('comboStrategy'),))
-    strategies = s.get('comboStrategies') or {}
-    combos = {c.get('name') for c in export.get('combos') or []}
-    orphan = sorted(set(strategies) - combos)
-    if orphan:
-        problems.append('comboStrategies names combos that do not exist: %s'
-                        % ', '.join(orphan))
-    smart = sorted(n for n, c in strategies.items()
-                   if (c or {}).get('fallbackStrategy') == 'smart')
-    if smart:
-        problems.append('%d combo(s) still use the smart router (%s) - the '
-                        'judge sees only vendor names, so its order cannot '
-                        'beat cheapest-first, and a below-threshold answer '
-                        'never writes a sticky entry'
-                        % (len(smart), ', '.join(smart[:3])))
-
-# omp: catalog pruning + the compaction ceiling.
 try:
     cfg = yaml.safe_load(open('omp/.omp/agent/config.yml')) or {}
 except Exception as e:
@@ -261,7 +227,7 @@ except Exception as e:
 
 print('; '.join(problems))
 " 2>/dev/null)" && [ -z "$inv" ]; then
-        pass "harness invariants hold (RTK, combo order, smol roles, catalog, windows)"
+        pass "harness invariants hold (smol roles, catalog, compaction, windows)"
     else
         fail "harness invariants: ${inv:-unparseable}"
     fi

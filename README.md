@@ -18,7 +18,6 @@ own API):
 - **GenOffice** - desktop document suite whose in-app agent and `genoffice mcp` server use the same 9router `coder` combo (machine-local settings; see [AGENTS.md](./AGENTS.md))
 
 **Pi agent extensions:**
-- [pi-notify-pp](https://github.com/kim0/pi-notify-pp) - Native terminal notifications for Pi agent turns (OSC 777, works with Ghostty/iTerm2)
 - [pi-mcp-extension](https://github.com/irahardianto/pi-mcp-extension) - MCP client for Pi; serves `~/.pi/agent/mcp.json`, which registers the GenOffice server
 
 ## Repository Layout
@@ -41,7 +40,6 @@ top-level directory.
 - `omp/.omp/agent/models.yml` -> `~/.omp/agent/models.yml` (custom providers & models)
 - `omp/.omp/agent/mcp.json` -> `~/.omp/agent/mcp.json` (MCP servers)
 - `pi/.pi/agent/mcp.json` -> `~/.pi/agent/mcp.json` (MCP servers for the `pi-mcp-extension`)
-- `pi/.pi/agent/extensions/pi-notify-pp/` -> `~/.pi/agent/extensions/pi-notify-pp/` (Pi Notify++ extension)
 - `dsh/.dsh/cordis.patch.yml` -> `~/.dsh/cordis.patch.yml` (DeepSeek Harness home-level patch; stow with `--no-folding`)
 - `dsh/.config/systemd/user/`, `dsh/bin/dsh-web-cookie-refresh` -> `~/.config/systemd/user/`, `~/bin/` (web profile unit + daily cookie re-mint)
 - `dsh/.dsh-superagent-personal/cordis.patch.yml` -> `~/.dsh-superagent-personal/cordis.patch.yml` (second instance's home patch; stowed with `--no-folding`)
@@ -110,7 +108,7 @@ subset never unlinks the packages you left out.
 
 - `claude/.claude/settings.json` -> merged into `~/.claude/settings.json` by `claude/install.sh` (plugin and marketplace enablement; no model keys, no status line)
 - `claude/.claude/mcp.json.template` -> merged into `~/.claude.json` by `claude/install.sh` (user-scope MCP servers)
-- `9router/export.sh` -> refreshes `9router/config-export.json`, an auto-exported snapshot of the 9Router gateway
+- `<thing>.local` -> gitignored root-level symlink to config that lives outside this repo (`9router.local` is the current one); a pointer, not a package, see [AGENTS.md](./AGENTS.md#local-config-pointers-local)
 - `hypr-lua/omarchy4/` -> Omarchy 4 Lua port (not yet stowed)
 - `~/.agents/skills` (a symlink to the separate `ekajaya740/skills` collection repo) -> **not tracked**; third-party agent skills, see *Agent Skills* below
 
