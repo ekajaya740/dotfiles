@@ -48,7 +48,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A `*.local` pointer convention replaces per-service tracked backups.** A
   root-level `<thing>.local` symlink (gitignored) points at config that lives
   outside this repo and is a candidate for promotion into a tracked package.
-  There are no pointers today. See *Local config pointers* in `AGENTS.md`.
+  `9router.local` is the first one; its target is `~/9router-config`, the
+  retired tree extracted locally. See *Local config pointers* in `AGENTS.md`.
 - **`pi-notify-pp` is removed.** The vendored extension under
   `pi/.pi/agent/extensions/` is gone, and so is its `extensions:` entry in
   `omp/.omp/agent/config.yml` and the `bun` note in `bootstrap.sh`'s summary.
@@ -59,7 +60,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`jev-mcp` survives the `jev/` removal.** The MCP server opencode registers
   (`@jkudish/jev-mcp`, `JEV_MCP_MODEL: judge`) is separate machinery from the
   deleted installer, and it still resolves through the gateway's `judge` alias
-  in the gateway's own config. `AGENTS.md`
+  in the gateway's own config (behind the `9router.local` pointer). `AGENTS.md`
   documents exactly that much and no longer promises an `omp-jev` install step.
 
 ## [1.11.0] - 2026-11-11
