@@ -105,7 +105,7 @@ It runs, fail-closed:
    these has been off-by-default at least once and each fails silently, so a
    regression has to break the build rather than quietly re-add tokens to every
    request.
-5. **`stow --simulate`** of all ten packages into a scratch target — proves
+5. **`stow --simulate`** of all eight packages into a scratch target — proves
    every tracked file still maps to a real destination, without touching `$HOME`.
 6. **`release_dotfiles.py --check`**, which also validates `CHANGELOG.md`.
 
@@ -1139,7 +1139,7 @@ The OTel lever is env-only and cannot be asserted from the patch:
 grep -q '^export DSH_TELEMETRY_DISABLED=' zsh/.zshenv && echo "otel opt-out OK"
 ```
 
-## Jev Toolchain
+## Jev (gateway + jev-mcp)
 
 [Jev](https://docs.typesafe.ai) is TypeSafe's **decision** model — it answers
 typed questions (pick one, score, yes/no) and never writes prose. Several tools

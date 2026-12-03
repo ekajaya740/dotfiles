@@ -321,7 +321,7 @@ make validate          # or: ./scripts/validate.sh
 ```
 
 It runs ShellCheck over the shell scripts, parses every JSON and YAML config,
-dry-runs `stow` for all ten packages, and validates `CHANGELOG.md`. Every check
+dry-runs `stow` for all eight packages, and validates `CHANGELOG.md`. Every check
 is fail-closed — a missing tool or a broken file exits non-zero.
 
 ### Cutting a release

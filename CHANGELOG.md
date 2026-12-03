@@ -8,6 +8,33 @@ section's notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.0] - 2026-12-03
+
+### Removed
+
+- **Four unused trees are gone: `.agents/`, `.expect/`, `jev/` and `pen/`.**
+  `.agents/` was an empty untracked directory (the real skill store is
+  `~/.agents/skills`, a symlink into `~/skills`, outside this repo), and
+  `.expect/` was expect-cli scratch that ignored itself with a `*` rule.
+  `jev/install.sh` installed `omp-jev`/`omp-jev-compaction`, which were never
+  in use, so `bootstrap.sh` no longer runs it.
+  `pen/.pencil/models.json` targeted a macOS-only app; unstowing it leaves
+  `~/.pencil` an empty directory, now removed.
+- **The package list drops to eight**: `nvim tmux zsh vim opencode omp pi dsh`.
+  `ALL_PACKAGES`, `STOW_NO_FOLDING` and the `harness` group in
+  `scripts/packages.sh` no longer name `pen`; `bootstrap.sh`,
+  `sync-dotfiles.sh`, `.gitignore` and the docs drop their pen and jev wiring.
+  `bootstrap.sh`'s fold-hazard check now covers `~/.omp`, `~/.dsh` and `~/.pi`
+  instead of the removed `~/.pencil`.
+
+### Changed
+
+- **`jev-mcp` survives the `jev/` removal.** The MCP server opencode registers
+  (`@jkudish/jev-mcp`, `JEV_MCP_MODEL: judge`) is separate machinery from the
+  deleted installer, and it still resolves through the gateway's `judge` alias
+  in `9router/config-export.json`. `AGENTS.md` documents exactly that much and
+  no longer promises an `omp-jev` install step.
+
 ## [1.11.0] - 2026-11-11
 
 ### Added
