@@ -13,8 +13,10 @@ that version has no tag yet, it has been bumped and is due for a release.
     python3 scripts/release_dotfiles.py --tag
         Create the annotated tag locally (no push; the workflow pushes).
 
-The tag is `dotfiles-vX.Y.Z` and the GitHub Release body comes from the
-matching changelog section, so a release can never be announced without notes.
+The tag is `vX.Y.Z` (bare `v`, matching the version heading) and the GitHub
+Release body comes from the matching changelog section, so a release can never
+be announced without notes. Releases made under the old `dotfiles-vX.Y.Z`
+prefix still count as released, so a version is never tagged twice.
 
 The parser is deliberately strict: it fails closed. A malformed version, a
 duplicate heading, or a version that is out of order relative to the previous
@@ -34,7 +36,10 @@ REPO = Path(__file__).resolve().parent.parent
 CHANGELOG = REPO / "CHANGELOG.md"
 
 VERSION_RE = re.compile(r"^##\s+\[(\d+\.\d+\.\d+)\](?:\s*-\s*(\d{4}-\d{2}-\d{2}))?\s*$")
-TAG_PREFIX = "dotfiles-v"
+TAG_PREFIX = "v"
+# Superseded prefixes. A version released under one of these must not be
+# re-tagged under the current prefix; the tags are history, not renamed.
+LEGACY_TAG_PREFIXES = ("dotfiles-v",)
 
 
 def git(*args: str, check: bool = True) -> str:
@@ -148,7 +153,7 @@ def repo_slug() -> str:
 
 
 def release_body(version: str, date: str | None, notes: str) -> str:
-    heading = f"dotfiles {version}" + (f" ({date})" if date else "")
+    heading = f"v{version}" + (f" ({date})" if date else "")
     return (
         f"{heading}\n\n"
         f"{notes}\n\n"
@@ -167,8 +172,11 @@ def main() -> int:
     version, date, notes = newest()
     tag = tag_name(version)
 
-    if tag in set(git("tag", "--list").splitlines()):
-        print(f"  tagged  {tag}")
+    existing = set(git("tag", "--list").splitlines())
+    candidates = (tag, *(f"{p}{version}" for p in LEGACY_TAG_PREFIXES))
+    released = [t for t in candidates if t in existing]
+    if released:
+        print(f"  tagged  {released[0]}")
         print("\nNothing to release.")
         return 0
 

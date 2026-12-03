@@ -119,7 +119,7 @@ subset never unlinks the packages you left out.
 - `scripts/release_dotfiles.py` -> tags the version at the top of `CHANGELOG.md`
 - `CHANGELOG.md` -> drives releases; the newest `## [x.y.z]` section is what ships
 - `.github/workflows/validate.yml` -> runs `scripts/validate.sh` on every push and PR
-- `.github/workflows/release.yml` -> on a `CHANGELOG.md` bump to `main`, tags `dotfiles-vX.Y.Z` and publishes the release
+- `.github/workflows/release.yml` -> on a `CHANGELOG.md` bump to `main`, tags `vX.Y.Z` and publishes the release
 
 ## Dependencies
 
@@ -325,8 +325,8 @@ is fail-closed — a missing tool or a broken file exits non-zero.
 ### Cutting a release
 
 Releases come from `CHANGELOG.md`: add a `## [x.y.z] - YYYY-MM-DD` section at the
-top with the release notes and merge to `main`. CI then tags `dotfiles-vX.Y.Z`
-and publishes a GitHub release from those notes. To see what is pending, or to
+top with the release notes and merge to `main`. CI then tags `vX.Y.Z` and
+publishes a GitHub release from those notes. To see what is pending, or to
 tag locally:
 
 ```bash

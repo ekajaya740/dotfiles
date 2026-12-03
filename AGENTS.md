@@ -188,9 +188,9 @@ manual tagging step.
 2. Merge to `main`.
 
 `release.yml` then runs `scripts/release_dotfiles.py --tag`, which compares that
-version against existing tags and, if untagged, creates `dotfiles-vX.Y.Z`
-annotated with the changelog section, pushes it, and opens a GitHub release
-whose body is the tag message.
+version against existing tags and, if untagged, creates `vX.Y.Z` annotated with
+the changelog section, pushes it, and opens a GitHub release whose body is the
+tag message.
 
 Rules the script enforces — each fails closed rather than skipping:
 

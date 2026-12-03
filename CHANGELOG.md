@@ -2,11 +2,20 @@
 
 Releases of these dotfiles are cut from this file: the top `## [x.y.z]` section
 below is what the next release announces. Pushing a new version heading to
-`main` makes CI tag `dotfiles-vX.Y.Z` and publish a GitHub release from that
-section's notes — see [AGENTS.md](./AGENTS.md#releases).
+`main` makes CI tag `vX.Y.Z` and publish a GitHub release from that section's
+notes — see [AGENTS.md](./AGENTS.md#releases).
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.12.6] - 2026-12-03
+
+### Changed
+
+- **Tags are now `vX.Y.Z`.** The `dotfiles-` prefix only restated the repo name
+  inside the URL, and it made the tag differ from the version heading it is cut
+  from. Existing `dotfiles-vX.Y.Z` tags are left as they are and still count as
+  released, so no version is tagged twice under the two schemes.
 
 ## [1.12.5] - 2026-12-03
 
