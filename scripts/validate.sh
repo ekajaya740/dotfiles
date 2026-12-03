@@ -168,8 +168,8 @@ try:
 except Exception as e:
     problems.append('omp models.yml unreadable: %s' % e)
 
-# opencode.json: a model whose `limit.input + limit.output` exceeds
-# `limit.context` is an impossible split - opencode derives the usable prompt
+# opencode.json: a model whose limit.input + limit.output exceeds
+# limit.context is an impossible split - opencode derives the usable prompt
 # budget from input and silently over-admits. Hand-transcribing a gateway
 # catalog gets this wrong (orcarouter's grok-4.6 publishes output == context),
 # so the arithmetic is asserted rather than trusted.
