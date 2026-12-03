@@ -251,11 +251,13 @@ guess.
 - When editing `bootstrap.sh` or `sync-dotfiles.sh`, keep them consistent: any
   package, `--no-folding` exception, or validation added to one belongs in both.
 - Test changes in headless mode when possible
-- **Do not probe models with paid traffic.** Verifying a context window, a
-  gateway route, or a model id by firing real requests spends the owner's
-  credit. One small request to confirm a route is the ceiling, not a sweep of
-  message sizes; when the value can be read instead (gateway `/v1/models`,
-  `omp models`, provider docs), read it. Anything larger is asked for first.
+- **Do not probe models with real requests.** Payloads fired at a provider spend
+  the owner's allowance, and a bracket of sizes to find a context ceiling is the
+  most expensive way to learn something that is usually already published. Read
+  the value first: gateway `/v1/models`, `omp models`, provider docs. If a live
+  check is genuinely the only way, do it once, at the size that must work — not
+  a sweep, not a bisect, not one call per candidate model. Anything beyond that
+  one call is asked for first, with the cost stated.
 
 ## Local config
 
