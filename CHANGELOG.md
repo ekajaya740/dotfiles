@@ -8,6 +8,20 @@ section's notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.1] - 2026-12-03
+
+### Changed
+
+- **The `9router` pointer is gone too.** 1.12.0 introduced `9router.local`
+  targeting an extracted copy of the retired tree; the gateway is an external
+  service, so even that copy stays out of scope. `~/9router-config` and the
+  link are deleted, and *Local config pointers* now documents the `*.local`
+  convention with no entries instead of a gateway-specific subsection.
+- **The pointer docs moved out of the OMP section.** They are a repo-wide
+  convention, so they are a top-level `## Local config pointers` section
+  rather than a subsection splitting OMP's model configuration from its
+  model-role table.
+
 ## [1.12.0] - 2026-12-03
 
 ### Removed
