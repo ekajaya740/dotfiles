@@ -52,9 +52,9 @@ while [[ $# -gt 0 ]]; do
             echo ""
             echo "Package selection (default: all packages):"
             echo "  --only LIST    Stow only these, comma-separated"
-            echo "                 e.g. --only omp,opencode,pen"
+            echo "                 e.g. --only omp,opencode"
             echo "  --harness      Shortcut for the agent harness configs"
-            echo "                 (omp opencode pen pi)"
+            echo "                 (omp opencode pi dsh)"
             echo "  --editor       Shortcut for nvim vim"
             echo "  --shell        Shortcut for zsh tmux"
             echo "  --all          Stow every package (the default)"
@@ -188,7 +188,7 @@ load_packages() {
 
 # `claude/` is NOT stowed: the claude CLI rewrites ~/.claude/settings.json in
 # place (destroying a symlink), and a plugin assembled from per-file symlinks is
-# rejected. It is deployed by claude/install.sh instead, like jev/.
+# rejected. It is deployed by claude/install.sh instead.
 
 # Which packages this run should touch. Empty SELECTION (and --all) means every
 # package; otherwise resolve_selection validates the names and expands groups.
@@ -412,14 +412,6 @@ setup_machine_specific() {
     # is needed. Running `omp config set extensions` here would clobber it with a
     # machine-absolute path (writes through the stow symlink into the repo file).
 
-    # Jev toolchain (omp-jev, omp-jev-compaction).
-    # These install into app-owned dirs (~/.omp/plugins, …),
-    # so they cannot be stowed — this script reproduces them per machine.
-    if [[ -f "$DOTFILES_REPO/jev/install.sh" ]]; then
-        info "installing Jev toolchain"
-        bash "$DOTFILES_REPO/jev/install.sh" || warn "jev install had errors (non-fatal)"
-    fi
-
     # Claude Code: user-scope MCP servers live in ~/.claude.json, which also
     # holds OAuth tokens and project state, so it is merged (not stowed).
     if [[ -f "$DOTFILES_REPO/claude/install.sh" ]]; then
@@ -471,19 +463,11 @@ post_install_checks() {
             ok "oh-my-openagent.json valid"
     fi
 
-    # Pen custom providers (9router). Pen creates this file on first launch; we
-    # stow it up front so the provider is available without a manual setup step.
-    if [[ -f "$HOME/.pencil/models.json" ]]; then
-        has_cmd jq && jq empty "$HOME/.pencil/models.json" && ok "pen models.json valid"
-    elif [[ -d "$HOME/.pencil" ]]; then
-        warn "$HOME/.pencil/models.json missing — re-run: stow --no-folding pen"
-    fi
-
     # Fold hazard: tracked stow packages whose target dir also holds app state
     # must stay real directories, never symlinks into the repo — otherwise the
     # app writes state (sessions, tokens) into git. Mirrors STOW_NO_FOLDING.
     local folded=()
-    local state_dirs=("$HOME/.pencil")
+    local state_dirs=("$HOME/.omp" "$HOME/.dsh" "$HOME/.pi")
     for d in "${state_dirs[@]}"; do
         [[ -L "$d" ]] && folded+=("$d")
     done

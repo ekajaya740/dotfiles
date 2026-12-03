@@ -1,8 +1,8 @@
 # dotfiles
 
 Personal configuration for Neovim (LazyVim + coc.nvim), Vim, tmux, zsh,
-OpenCode, [oh-my-pi](https://github.com/can1357/oh-my-pi), [Pen](https://pen.dev),
-[Pi](https://github.com/earendil-works/pi), and Claude Code.
+OpenCode, [oh-my-pi](https://github.com/can1357/oh-my-pi), [Pi](https://github.com/earendil-works/pi),
+and Claude Code.
 Everything is stowed into `$HOME` with GNU Stow, except the pieces noted below.
 
 **Neovim includes:**
@@ -13,7 +13,6 @@ combos and fallback chains (Claude Code is the exception — it keeps Anthropic'
 own API):
 
 - **oh-my-pi (OMP)** - AI coding agent for the terminal (`omp` CLI), with 9router model roles (see [AGENTS.md](./AGENTS.md) for details)
-- **Pen (pen.dev)** - design tool whose bundled agent uses the 9router provider stowed from this repo
 - **OpenCode** - terminal coding agent
 - **Claude Code** - stays on Anthropic's own API (no `ANTHROPIC_BASE_URL`). No plugin is wired from this repo: `jev-router`, which asked TypeSafe Jev (via 9router SystemOne) which agent and model a subagent call needed, went with the broken jev CLI (see [AGENTS.md](./AGENTS.md))
 - **GenOffice** - desktop document suite whose in-app agent and `genoffice mcp` server use the same 9router `coder` combo (machine-local settings; see [AGENTS.md](./AGENTS.md))
@@ -43,7 +42,6 @@ top-level directory.
 - `omp/.omp/agent/mcp.json` -> `~/.omp/agent/mcp.json` (MCP servers)
 - `pi/.pi/agent/mcp.json` -> `~/.pi/agent/mcp.json` (MCP servers for the `pi-mcp-extension`)
 - `pi/.pi/agent/extensions/pi-notify-pp/` -> `~/.pi/agent/extensions/pi-notify-pp/` (Pi Notify++ extension)
-- `pen/.pencil/models.json` -> `~/.pencil/models.json` (9router provider for Pen; stow with `--no-folding`)
 - `dsh/.dsh/cordis.patch.yml` -> `~/.dsh/cordis.patch.yml` (DeepSeek Harness home-level patch; stow with `--no-folding`)
 - `dsh/.config/systemd/user/`, `dsh/bin/dsh-web-cookie-refresh` -> `~/.config/systemd/user/`, `~/bin/` (web profile unit + daily cookie re-mint)
 - `dsh/.dsh-superagent-personal/cordis.patch.yml` -> `~/.dsh-superagent-personal/cordis.patch.yml` (second instance's home patch; stowed with `--no-folding`)
@@ -53,7 +51,7 @@ top-level directory.
 - `dsh/local-plugins/<name>/` -> `~/.dsh-local-plugins/<name>` (**linked** by `dsh/install.sh --local-plugins`, not stowed) — the five first-party plugins the `web` profile depends on as relative `link:` deps, so no seed needs an absolute path
 - `omarchy/.config/hypr/` -> `~/.config/hypr` (Hyprland/Omarchy; **Arch-only, stow by hand** — not in `STOW_PACKAGES`)
 
-`omp`, `pen`, `dsh` and `pi` share their target directory with app-managed state
+`omp`, `dsh` and `pi` share their target directory with app-managed state
 (databases, sessions, credentials), so they must be stowed with `--no-folding`
 (handled by `bootstrap.sh` and `sync-dotfiles.sh` via `STOW_NO_FOLDING`).
 
@@ -112,7 +110,6 @@ subset never unlinks the packages you left out.
 
 - `claude/.claude/settings.json` -> merged into `~/.claude/settings.json` by `claude/install.sh` (plugin and marketplace enablement; no model keys, no status line)
 - `claude/.claude/mcp.json.template` -> merged into `~/.claude.json` by `claude/install.sh` (user-scope MCP servers)
-- `jev/install.sh` -> installs the Jev toolchain into machine-local dirs (no config of its own)
 - `9router/export.sh` -> refreshes `9router/config-export.json`, an auto-exported snapshot of the 9Router gateway
 - `hypr-lua/omarchy4/` -> Omarchy 4 Lua port (not yet stowed)
 - `.agents/skills/` -> **not tracked** (third-party agent skills; managed in the separate `ekajaya740/skills` collection repo — see *Agent Skills* below)
@@ -284,9 +281,9 @@ mkdir -p ~/.config/opencode
 cd ~/dotfiles
 stow nvim tmux zsh vim opencode
 
-# omp, pen, dsh and pi share their target directory with app state, so they
+# omp, dsh and pi share their target directory with app state, so they
 # must not be folded (see STOW_NO_FOLDING in scripts/packages.sh).
-stow --no-folding omp pen dsh pi
+stow --no-folding omp dsh pi
 ```
 
 ### 4) Install mise and dev tools

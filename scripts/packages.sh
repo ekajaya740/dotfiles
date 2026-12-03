@@ -7,31 +7,31 @@
 # only.
 #
 # Not a stow package: omarchy is stowed by hand on Arch/Omarchy hosts, because
-# ~/.config/hypr is meaningless on macOS. claude/jev/9router/hypr-lua are
+# ~/.config/hypr is meaningless on macOS. claude/9router/hypr-lua are
 # deployed by their own scripts, never stowed.
 # ─────────────────────────────────────────────────────────────
 
 # Every package the scripts may stow, in a stable order. resolve_selection()
 # emits in this order so output is deterministic.
-ALL_PACKAGES=(nvim tmux zsh vim opencode omp pi pen dsh)
+ALL_PACKAGES=(nvim tmux zsh vim opencode omp pi dsh)
 
 # Packages whose target directory also holds app-managed state. These must be
 # stowed with --no-folding, or stow folds the whole directory into a single
 # symlink pointing into the repo and the app writes its state into git.
 #   omp:  ~/.omp holds agent/ (DBs, sessions), cache/, plugins/, logs/
-#   pen:  ~/.pencil holds sessions/ and agent-auth
+#   (pen was removed: Pen only ships on macOS and is unused here)
 #   dsh:  ~/.dsh holds profiles/ (pnpm-managed), logs/, and .credentials.yaml;
 #         the package also targets ~/.config/dsh and ~/.config/systemd/user,
 #         both of which hold app-managed state beside the stowed files.
 #   pi:   ~/.pi/agent holds auth.json, sessions/ and npm/ (packages)
-STOW_NO_FOLDING=(omp pen dsh pi)
+STOW_NO_FOLDING=(omp dsh pi)
 
 # Named groups for the --harness / --editor / --shell shortcuts.
 PACKAGE_GROUPS=(harness editor shell)
 
 group_packages() {
     case "$1" in
-        harness) printf '%s\n' omp opencode pen pi dsh ;;
+        harness) printf '%s\n' omp opencode pi dsh ;;
         editor)  printf '%s\n' nvim vim ;;
         shell)   printf '%s\n' zsh tmux ;;
         *) return 1 ;;

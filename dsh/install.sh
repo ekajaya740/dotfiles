@@ -23,7 +23,7 @@
 #   2. ~/.dsh/{sessions,storages,skills}, profiles/*/node_modules and
 #      .credentials.yaml are machine state or secrets.
 #
-# So, like claude/ and jev/, this script reproduces the machine wiring:
+# So, like claude/, this script reproduces the machine wiring:
 #
 #   1. ~/.config/dsh/env  ← copied from env.example if ABSENT (never
 #                            overwritten: it holds the provider keys)

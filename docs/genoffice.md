@@ -60,7 +60,7 @@ window.
 GenOffice has no stow package and no tracked config. Its settings live under
 `~/Library/Application Support/GenOffice/` (`ai-settings.json`, `app-settings.json`,
 `control.json`, Chromium caches) and `ai-settings.json` holds a **plaintext API
-key**, so it stays machine-local exactly like `~/.pencil/agent-auth`.
+key**, so it stays machine-local exactly like `~/.claude/.credentials.json`.
 
 ### AI Provider
 

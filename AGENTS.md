@@ -18,11 +18,9 @@ This document provides guidelines for AI agents and automation tools working wit
 ├── opencode/.config/opencode/  → ~/.config/opencode/
 ├── omp/.omp/agent/             → ~/.omp/agent (config + models only; --no-folding)
 ├── pi/.pi/agent/               → ~/.pi/agent (mcp.json + extensions/pi-notify-pp)
-├── pen/.pencil/models.json     → ~/.pencil/models.json (--no-folding)
 ├── dsh/.dsh/                   → ~/.dsh (DeepSeek Harness home patch; --no-folding)
 ├── omarchy/.config/hypr/       → ~/.config/hypr (Hyprland/Omarchy; Arch-only, stow manually)
 ├── claude/.claude/             → ~/.claude (deployed by claude/install.sh, NOT stowed)
-├── jev/                        → no config; jev/install.sh installs the Jev toolchain
 ├── 9router/                    → no config; export.sh refreshes config-export.json
 ├── hypr-lua/omarchy4/          → no config; Omarchy 4 Lua port (not stowed)
 ├── scripts/validate.sh         → the check suite; CI runs this exact script
@@ -38,9 +36,9 @@ different sync rules and different failure modes.
 
 | Category | Packages | What it is | Sync rule |
 |----------|----------|------------|-----------|
-| **Agent harness** (stowed) | `omp`, `opencode`, `pen`, `pi`, `dsh` | Config for an AI coding/chat harness | Stow the *config only*. The harness's own state (sessions, DBs, plugins, caches) stays machine-local — see each section below. |
+| **Agent harness** (stowed) | `omp`, `opencode`, `pi`, `dsh` | Config for an AI coding/chat harness | Stow the *config only*. The harness's own state (sessions, DBs, plugins, caches) stays machine-local — see each section below. |
 | **Other** (stowed) | `nvim`, `tmux`, `zsh`, `vim`, `omarchy` | Editor, multiplexer, shell, WM | Straight stow; these own their whole config dir. |
-| **Deployed / not stowed** | `claude`, `jev`, `9router`, `hypr-lua` | Installer scripts, config backups, unshipped ports | Never stowed. Run the package's own script (`claude/install.sh`, `jev/install.sh`) or refresh tooling (`9router/export.sh`). |
+| **Deployed / not stowed** | `claude`, `9router`, `hypr-lua` | Installer scripts, config backups, unshipped ports | Never stowed. Run the package's own script (`claude/install.sh`) or refresh tooling (`9router/export.sh`). |
 
 `omarchy` is stowed by hand on Arch/Omarchy hosts only — it is deliberately
 absent from `ALL_PACKAGES` in `scripts/packages.sh`, because `~/.config/hypr` is
@@ -50,7 +48,7 @@ list, the group shortcuts, and the `--no-folding` rule; `bootstrap.sh`,
 second list to keep in sync.
 
 Harness packages that share a directory with app state must be stowed with
-`--no-folding` (`omp`, `pen`, `dsh`, `pi`), or the app writes its state into the repo
+`--no-folding` (`omp`, `dsh`, `pi`), or the app writes its state into the repo
 — see `STOW_NO_FOLDING` in `scripts/packages.sh`.
 
 **Safety Rules**. `claude` is different again: it is not stowed at all (the
@@ -58,8 +56,7 @@ claude CLI rewrites `settings.json`), but deployed by `claude/install.sh`.
 
 **Harness state is never synced.** Sessions, credentials, plugin installs and
 caches live in machine-local dirs (`~/.omp/plugins`, `~/.pi/agent/npm`,
-`~/.claude`, …). Reproduce them with `bootstrap.sh`, which
-runs `jev/install.sh`; never commit them.
+`~/.claude`, …). Reproduce them with `bootstrap.sh`; never commit them.
 
 ## Workflow
 
@@ -139,12 +136,12 @@ cd ~/dotfiles
 ./sync-dotfiles.sh --sync-only --only omp,dsh
 ```
 
-By hand, the flags are on you — `omp`, `pen`, `dsh` and `pi` must not be folded:
+By hand, the flags are on you — `omp`, `dsh` and `pi` must not be folded:
 
 ```bash
 cd ~/dotfiles
 stow nvim tmux zsh vim opencode            # packages that fold safely
-stow --no-folding omp pen dsh pi           # packages holding app state
+stow --no-folding omp dsh pi               # packages holding app state
 
 # Arch/Omarchy hosts only — ~/.config/hypr does not exist on macOS.
 stow omarchy
@@ -163,7 +160,7 @@ rather than quietly stowing nothing.
 ./bootstrap.sh --all                               # the default
 ```
 
-Groups: `harness` (`omp opencode pen pi dsh`), `editor` (`nvim vim`),
+Groups: `harness` (`omp opencode pi dsh`), `editor` (`nvim vim`),
 `shell` (`zsh tmux`). `--sync-only` skips toolchain setup (mise, oh-my-zsh,
 p10k, fzf) and only restows; `--skip-deps` additionally skips system packages.
 `--only` and a group flag may be combined, and duplicates are collapsed.
@@ -229,8 +226,8 @@ guess.
   references, and fail with 401.
 - **Symlinks point one way: repo → `$HOME`.** Never make a tracked directory the
   parent of machine state. If an app writes state into a stowed dir, stow with
-  `--no-folding` and add a `.gitignore` rule for the state files. `omp` and
-  `pen` are both in this category, and their `STOW_NO_FOLDING` lists must stay
+  `--no-folding` and add a `.gitignore` rule for the state files. `omp`, `dsh`
+  and `pi` are all in this category, and their `STOW_NO_FOLDING` entries must stay
   in sync across `bootstrap.sh`, `sync-dotfiles.sh`, and `scripts/validate.sh`.
   Without `--no-folding`, `stow omp` folds all of `~/.omp` into a single
   symlink, and the agent's databases and sessions land in the repo.
@@ -317,7 +314,7 @@ the app ignores `HOSTNAME` and binds all interfaces.
 **Exception: `dsh` is not on 9router by default.** It ships pointing at
 DeepSeek's official API with `DEEPSEEK_API_KEY`, per the "direct key first"
 choice — see the dsh *Model Routing and Gateways* section for the 9router
-recipe. Every other harness (omp, opencode, pen) rides 9router.
+recipe. Every other harness (omp, opencode) rides 9router.
 
 | Role | Model | Purpose |
 |------|-------|---------|
@@ -343,7 +340,6 @@ Set `NINEROUTER_API_KEY` in your shell environment (`~/.zshenv.local`) to authen
 | Harness | Setting | Value |
 |---------|---------|-------|
 | OpenCode | `model` / `small_model` | `9router/coder` / `9router/smol` |
-| Pen | `models[].id` = `smol` (last entry) | `smol` |
 
 Claude Code is deliberately **not** in that table: it runs against Anthropic's
 own API with its own login, so it has no 9router combo to point at.
@@ -391,7 +387,7 @@ Configured in `omp/.omp/agent/mcp.json` (oMP), `opencode/.config/opencode/openco
 
 **codebase-memory-mcp** is a high-performance code intelligence MCP server. It indexes codebases into a persistent knowledge graph for fast structural queries. It is a plain npm package, so `bootstrap.sh` installs it with `mise use -g npm:codebase-memory-mcp@latest` and every harness calls it by bare name off PATH — no absolute path, no `npx -y` wrapper. Hard-coding a path (the old `~/.local/bin/...` / `/Users/...` forms) was the bug: the binary lives wherever mise's node install puts it, so a pinned path silently became a spawn failure.
 
-**Enabled by default, opt-in per machine.** `codebase-memory-mcp` is `enabled: true` everywhere because `bootstrap.sh` guarantees the binary exists. `genoffice` is `enabled: false` (omp, OpenCode) or `lifecycle: "lazy"` (Pi) because it lives inside a macOS app bundle — flip it on after `genoffice install-cli` on a machine that actually has GenOffice. `pencil` is **not** configured anywhere: it is a macOS-only app-bundle binary (`/Applications/Pen.app/...`), so every non-macOS host paid a failed spawn per launch for a tool it could never run. Pen still gets its model list from `~/.pencil/models.json`; only its MCP server is gone.
+**Enabled by default, opt-in per machine.** `codebase-memory-mcp` is `enabled: true` everywhere because `bootstrap.sh` guarantees the binary exists. `genoffice` is `enabled: false` (omp, OpenCode) or `lifecycle: "lazy"` (Pi) because it lives inside a macOS app bundle — flip it on after `genoffice install-cli` on a machine that actually has GenOffice. `pencil` is **not** configured anywhere: it is a macOS-only app-bundle binary (`/Applications/Pen.app/...`), so every non-macOS host paid a failed spawn per launch for a tool it could never run.
 
 
 ### Orchestrator Mode (default agent routing)
@@ -411,103 +407,6 @@ The default omp agent reads the orchestrator instructions and delegates:
 
 To add an agent to the routing table, enable it via `task.disabledAgents` in
 `config.yml` (omit or remove the agent from that list) and add a row above.
-
-## Pen (pen.dev)
-
-[Pen](https://pen.dev) is a design tool whose built-in agent runs on a bundled
-[pi](https://github.com/earendil-works/pi) runtime. Custom OpenAI-compatible
-providers are declared in `~/.pencil/models.json`, which is **stowed from this
-repo** so the 9router provider syncs across machines.
-
-### Config Files Managed in This Repo
-
-- `pen/.pencil/models.json` → `~/.pencil/models.json` (9router custom provider)
-
-### Not Synced (machine-local state and secrets)
-
-Only `models.json` is tracked. The rest of `~/.pencil` is deliberately excluded:
-
-| Path | Why it stays local |
-|------|--------------------|
-| `session-desktop.json` | **Live account bearer token** |
-| `agent-auth` | API keys pasted via Pen's UI (`0600`) |
-| `config.json`, `models-store.json` | Window bounds, workspace folders, login state |
-| `documents/`, `backup/`, `previews/`, `apps/`, `socket/`, `skills/` | Design documents and runtime state |
-
-`~/Library/Application Support/Pen/config.json` is electron-store `DesktopConfig`.
-It has no model/provider fields and its schema includes `claudeApiKey`,
-`codexApiKey`, `geminiApiKey`, and `cursorApiKey`, which Pen's UI writes there
-once entered — so it is **not** stowed either.
-
-### Stowing
-
-`~/.pencil` also holds the state above, so the package **must** be stowed with
-`--no-folding`. Plain `stow pen` on a machine without an existing `~/.pencil`
-would replace the directory with a symlink into the repo, causing Pen to write
-its state there.
-
-```bash
-cd ~/dotfiles
-stow --no-folding pen
-```
-
-`bootstrap.sh` and `sync-dotfiles.sh` handle this automatically (`pen` is in
-`STOW_NO_FOLDING`). A `.stow-local-ignore` cannot guard this, because the fold
-happens at the directory level.
-
-### Provider Configuration
-
-The provider is exposed to Pen as `9router`, over the same gateway omp and
-OpenCode use (`https://ai.workofekajaya.com/v1`). Combo models mirror the ones
-declared for the other harnesses:
-
-| # | Model ID | Purpose |
-|---|----------|---------|
-| 1 | `designer` | Design / UI work — **default** |
-| 2 | `coder` | Primary coding work |
-| 3 | `advisor` | Advice / review |
-| 4 | `personal-chat` | General conversation |
-| 5 | `sfw-coder` | Text-only safe coder |
-| 6 | `sfw-advisor` | Text-only safe advisor |
-| 7 | `smol` | Cheapest jobs — last entry so `designer` stays the default |
-
-Select them in Pen's agent model picker (they appear under the **9Router**
-provider). Pen's own `config.json` has no model fields — this provider is
-separate from Pen's CLI integrations (`claudeCodeCLI`, `openCodeCLI`, …), which
-read their own configs.
-
-**The default model is the first entry in `models`.** Pen derives it as
-`supportedModels[0].id`; there is no config field for it. Reorder the array to
-change the default — `designer` is listed first so Pen opens on it. Reordering
-does not affect the other harnesses, which select models independently.
-
-### API Key
-
-Pen launched from the Dock/Finder does **not** inherit shell environment
-variables, so a plain `$NINEROUTER_API_KEY` reference would fail there. The key
-is resolved through a shell command at request time instead:
-
-```json
-"apiKey": "!zsh -c 'printenv NINEROUTER_API_KEY'"
-```
-
-This keeps the secret in `~/.zshenv.local` and out of the repo.
-
-**Use `zsh -c`, not `zsh -lc` — the zsh config is shared across machines.**
-`.zshenv` is read for every zsh invocation and sources `.zshenv.local`, so `-c`
-resolves the key. `-lc` would additionally read `~/.zprofile`, which runs
-`exec startx` on Arch VT1 and spawns `ssh-agent`. A login shell inside a Pen
-request must not trigger those host-specific side effects.
-
-A key pasted through Pen's UI takes precedence and is stored in
-`~/.pencil/agent-auth`, not in `models.json`. Pen's Settings reads only
-`agent-auth`, so it can show the key as unset while the command form is working.
-
-### Validation
-
-```bash
-jq empty pen/.pencil/models.json
-```
 
 ## GenOffice
 
@@ -1279,51 +1178,20 @@ box`) on `/v1/systemone` only. So it can never be a combo member or a fusion
 `judgeModel`, and it no longer serves as a `routerModel` either — its place is
 the MCP/decision tools.
 
-### What Is Synced vs Machine-Local
+### What Survives
+
+The `jev/` toolchain package (installer for `omp-jev`, `omp-jev-compaction`)
+was removed. What remains is the gateway side plus one MCP entry:
 
 | Part | Location | Synced? |
 |------|----------|---------|
-| MCP server entry (`jev-mcp`) | `opencode/.config/opencode/opencode.json` | ✅ stowed |
-| Everything else — CLI, plugins, node_modules | `~/.omp/plugins`, `~/.pi/agent/npm` | ❌ machine-local |
+| MCP server entry (`jev` → `@jkudish/jev-mcp`) | `opencode/.config/opencode/opencode.json` | ✅ stowed |
+| `judge` model alias | `9router/config-export.json` (`modelAliases`) | ✅ gateway-side |
 
-`jev-mcp` is deliberately **not** in `omp/.omp/agent/mcp.json`: omp carries its
-own Jev integration instead, and a second MCP entry would duplicate the same
-decision endpoint.
-
-`bootstrap.sh` runs **`jev/install.sh`** (idempotent, `--check` for a dry run)
-to reproduce the machine-local half on a new device.
-
-### Components
-
-| Component | Harnesses | Notes |
-|-----------|-----------|-------|
-| `omp-jev` | omp | Jev routing; config at `~/.config/omp-jev/config.json` (pointed at 9router SystemOne, model `judge`). |
-| `omp-jev-compaction` | omp | Jev-scored context reduction. Built from source into `~/.omp/plugins-local/`, linked with `omp plugin install <path>`. |
-
-### Pen Cannot Run jev-mcp
-
-Pen launches with `PATH=/usr/bin:/bin:/usr/sbin:/sbin`, so it cannot resolve
-`npx` (the same reason `spawn npm ENOENT` appears in `~/Library/Logs/Pen/main.log`).
-Jev MCP is registered in **opencode only** — not omp, which no longer routes
-through Jev at all, and not Claude Code, whose `jev-router` plugin went with the
-CLI. Pen gets Jev only if a compiled binary ships.
-
-### Consent and Defaults
-
-- `omp-jev`: dispatcher ships `enabled: true`.
-- `omp-jev-compaction`: continuous context reduction is **on** by default
-  (`context: true`) and sends conversation state to the decision endpoint.
-
-### Validation
-
-```bash
-omp plugin list | grep jev            # omp-jev and omp-jev-compaction present
-bash jev/install.sh --check            # what a fresh device would install
-```
-
-There is no `jev` CLI on this machine: `~/.local/bin/jev` was a dangling symlink
-and is gone. `~/.config/omp-jev/config.json` is the authority for the routing
-backend.
+It is deliberately **not** in `omp/.omp/agent/mcp.json`: omp carries its own Jev
+integration instead, and a second entry would duplicate the same decision
+endpoint. `omp-jev` and `omp-jev-compaction` are no longer installed by this
+repo — reproduce them by hand with `omp plugin install` if wanted.
 
 ## Claude Code
 
