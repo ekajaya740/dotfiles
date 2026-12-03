@@ -641,7 +641,7 @@ to install. The native equivalent of omp's `task` tool:
 | `tool-subagent-fork` | `@deepseek-ai/dsh-tool-subagent` | Same tool bound to the `fork` provider |
 | `tool-subagent-control` | `@deepseek-ai/dsh-tool-subagent-control` | `send_message`, `interrupt_agent`, `list_agents` |
 
-Row ids are version-specific — these are from the pinned `0.2.0-rc.2` bundle,
+Row ids are version-specific — these are from the pinned `0.2.3-alpha.2` bundle,
 where `subagent-spawn`/`subagent-fork` and `telemetry-otel` were renamed. An
 unmatched patch target is reported on stderr, so re-verify against
 `@deepseek-ai/dsh-base`'s `cordis.patch.yml` whenever `DSH_VERSION` moves.
@@ -882,10 +882,10 @@ way. Getting this wrong means believing you opted out when you did not.
 | `plugin-package-inventory-deepseek` | `dsh_plugin_packages` — active plugin/package inventory | `enabled: false` in the home patch |
 | `session-telemetry-otel` | Releases a session-log prefix to OTLP, but **only after explicit user feedback** — `mode` defaults to `FEEDBACK_ONLY` and the bundle notes "ordinary activity never triggers capture" | **env var only** |
 
-The first two default to `enabled: true` in `0.2.0-rc.2` — verified in the
+The first two default to `enabled: true` in `0.2.3-alpha.2` — verified in the
 packages' own declarations (`session-log-deepseek` declares
-`enabled: Volatile<boolean>` "Defaults to true"; the inventory declares
-`enabled?: boolean` "Defaults to true"). Both are config-controllable and are
+`enabled: z.boolean().default(true)`; the inventory declares
+`enabled: z.boolean().default(true)` too). Both are config-controllable and are
 switched off in `dsh/.dsh/cordis.patch.yml`. **`session-log-deepseek` is the
 one that matters**: it rides every DeepSeek request, so it is the continuous
 path and the one carrying message text.
@@ -1128,7 +1128,7 @@ Basic credential. Rotate it with
 `dsh` is pinned in `bootstrap.sh`'s mise block via the npm backend:
 
 ```bash
-mise use -g npm:@deepseek-ai/dsh@0.2.2-rc.1   # DSH_VERSION overrides the pin
+mise use -g npm:@deepseek-ai/dsh@0.2.3-alpha.2   # DSH_VERSION overrides the pin
 ```
 
 It is pinned rather than `@latest` on purpose: dsh is a developer preview that

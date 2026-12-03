@@ -368,7 +368,7 @@ setup_mise() {
         vim@latest \
         opencode@latest \
         pi@latest \
-        "npm:@deepseek-ai/dsh@${DSH_VERSION:-0.2.0-rc.2}"
+        "npm:@deepseek-ai/dsh@${DSH_VERSION:-0.2.3-alpha.2}"
 
     ok "mise tools installed"
 

@@ -95,7 +95,7 @@
           "name": "GLM 5.3 Flash",
           "limit": {
             "context": 500000,
-            "input": 420000,
+            "input": 372000,
             "output": 128000
           }
         },
@@ -265,7 +265,7 @@
           "name": "Qwen 3.8 Flash",
           "limit": {
             "context": 262144,
-            "input": 249715,
+            "input": 134144,
             "output": 128000
           }
         },
@@ -273,7 +273,7 @@
           "name": "Kimi K3",
           "limit": {
             "context": 500000,
-            "input": 420000,
+            "input": 372000,
             "output": 128000
           }
         }
@@ -291,7 +291,7 @@
           "name": "Claude Sonnet 5",
           "limit": {
             "context": 1000000,
-            "input": 800000,
+            "input": 872000,
             "output": 128000
           },
           "attachment": true,
@@ -302,7 +302,7 @@
           "name": "Claude Opus 5",
           "limit": {
             "context": 1000000,
-            "input": 800000,
+            "input": 872000,
             "output": 128000
           },
           "attachment": true,
@@ -313,7 +313,7 @@
           "name": "GPT-5.6 Sol",
           "limit": {
             "context": 1050000,
-            "input": 850000,
+            "input": 922000,
             "output": 128000
           },
           "attachment": true,
@@ -324,7 +324,7 @@
           "name": "Gemini 3.1 Pro",
           "limit": {
             "context": 1048576,
-            "input": 900000,
+            "input": 983040,
             "output": 65536
           },
           "attachment": true,
@@ -335,7 +335,7 @@
           "name": "DeepSeek V4 Pro",
           "limit": {
             "context": 1000000,
-            "input": 800000,
+            "input": 616000,
             "output": 384000
           },
           "reasoning": true,
@@ -345,8 +345,8 @@
           "name": "Grok 4.6",
           "limit": {
             "context": 500000,
-            "input": 400000,
-            "output": 500000
+            "input": 250000,
+            "output": 250000
           },
           "attachment": true,
           "reasoning": true,

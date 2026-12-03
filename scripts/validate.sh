@@ -169,6 +169,7 @@ fi
 note "Harness invariants"
 if python3 -c 'import yaml' 2>/dev/null; then
     if inv="$(python3 -c "
+import json
 import yaml
 
 problems = []
@@ -208,32 +209,67 @@ else:
                         '(got %r) - compaction then fires far too late'
                         % (threshold,))
 
-# omp models.yml: every 9router entry needs a real window and a cost block, or
-# omp cannot reason about price and compacts on a fictional ceiling. The three
-# combos the roles ride are pinned at 400000 with the authoritative flag: the
-# gateway advertises 200000, but coder/advisor accepted 379072 prompt tokens and
-# smol accepted 398185, so the advertised number is a floor, not the ceiling.
+# omp models.yml: every entry needs a real window and a complete cost block, or
+# omp cannot reason about price and compacts on a fictional ceiling. This walks
+# EVERY provider, not just 9router: orcarouter and shiteru were added later and
+# a 9router-only check would leave them unpriced while CI stayed green. The
+# three 9router combos the roles ride are additionally pinned at 400000 with the
+# authoritative flag - the gateway advertises 200000, but coder/advisor accepted
+# 379072 prompt tokens and smol accepted 398185, so the advertised number is a
+# floor, not the ceiling.
 try:
     models = yaml.safe_load(open('omp/.omp/agent/models.yml')) or {}
-    entries = ((models.get('providers') or {}).get('9router') or {}).get('models') or []
-    bad_window = [m.get('id') for m in entries
-                  if not isinstance(m.get('contextWindow'), int) or m.get('contextWindow') <= 0]
-    bad_cost = [m.get('id') for m in entries if not m.get('cost')]
+    providers = models.get('providers') or {}
+    COST_KEYS = ('input', 'output', 'cacheRead', 'cacheWrite')
+    bad_window, bad_cost = [], []
+    for pname, pconf in providers.items():
+        for m in (pconf or {}).get('models') or []:
+            label = '%s/%s' % (pname, m.get('id'))
+            if not isinstance(m.get('contextWindow'), int) or m.get('contextWindow') <= 0:
+                bad_window.append(label)
+            cost = m.get('cost')
+            if not isinstance(cost, dict) or [k for k in COST_KEYS if k not in cost]:
+                bad_cost.append(label)
+    entries = ((providers.get('9router') or {}).get('models')) or []
     by_id = {m.get('id'): m for m in entries}
     bad_pinned = [mid for mid in ('coder', 'smol', 'advisor')
                   if (by_id.get(mid) or {}).get('contextWindow') != 400000
                   or (by_id.get(mid) or {}).get('contextWindowAuthoritative') is not True]
     if bad_window:
-        problems.append('models.yml 9router entries without a positive contextWindow: %s'
+        problems.append('models.yml entries without a positive contextWindow: %s'
                         % ', '.join(map(str, bad_window)))
     if bad_pinned:
         problems.append('models.yml 9router combos not pinned to 400000/authoritative: %s'
                         % ', '.join(map(str, bad_pinned)))
     if bad_cost:
-        problems.append('models.yml 9router entries without a cost block: %s'
+        problems.append('models.yml entries without a complete cost block: %s'
                         % ', '.join(map(str, bad_cost)))
 except Exception as e:
     problems.append('omp models.yml unreadable: %s' % e)
+
+# opencode.json: a model whose `limit.input + limit.output` exceeds
+# `limit.context` is an impossible split - opencode derives the usable prompt
+# budget from input and silently over-admits. Hand-transcribing a gateway
+# catalog gets this wrong (orcarouter's grok-4.6 publishes output == context),
+# so the arithmetic is asserted rather than trusted.
+try:
+    oc = json.load(open('opencode/.config/opencode/opencode.json')) or {}
+    bad_limits = []
+    for pname, pconf in (oc.get('provider') or {}).items():
+        for mid, m in ((pconf or {}).get('models') or {}).items():
+            lim = (m or {}).get('limit') or {}
+            ctx, sin, sout = lim.get('context'), lim.get('input'), lim.get('output')
+            if isinstance(ctx, int) and ctx > 0:
+                if not isinstance(sout, int) or sout <= 0 or sout >= ctx:
+                    bad_limits.append('%s/%s output=%r' % (pname, mid, sout))
+                elif isinstance(sin, int) and sin + sout > ctx:
+                    bad_limits.append('%s/%s in+out=%d > ctx=%d'
+                                      % (pname, mid, sin + sout, ctx))
+    if bad_limits:
+        problems.append('opencode model limits exceed context: %s'
+                        % ', '.join(bad_limits))
+except Exception as e:
+    problems.append('opencode.json limits unreadable: %s' % e)
 
 print('; '.join(problems))
 " 2>/dev/null)" && [ -z "$inv" ]; then
