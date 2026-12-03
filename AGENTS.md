@@ -368,16 +368,29 @@ stow omp
 
 Configured in `omp/.omp/agent/mcp.json` (oMP), `opencode/.config/opencode/opencode.json` (OpenCode), `pi/.pi/agent/mcp.json` (Pi — read by the `pi-mcp-extension`), `dsh/.dsh/cordis.patch.yml` (dsh — an `@deepseek-ai/dsh-mcp-client` row), and `claude/.claude/mcp.json.template` (Claude Code — merged into `~/.claude.json` by `claude/install.sh`). The `jev` MCP server used to be registered by the `jev-router` Claude plugin; that plugin went with the jev CLI, so no Claude-side plugin is wired from this repo.
 
-| Server | Type | Command | Purpose |
-|--------|------|---------|---------|
-| lightpanda | stdio | `lightpanda mcp` | Native headless browser MCP — markdown, semantic tree, structured data, JS eval |
-| grep_app | stdio | `bunx -y @modelcontextprotocol/server-github` | GitHub API access |
-| codebase-memory-mcp | stdio | `codebase-memory-mcp` (PATH; `mise use -g npm:codebase-memory-mcp`) | Code intelligence knowledge graph — search, trace, architecture, impact analysis |
-| genoffice | stdio | `/Applications/GenOffice.app/Contents/Resources/cli/genoffice mcp` | GenOffice documents — 32 tools to read/write docx, xlsx, pptx and pdf, render pages, merge templates |
+| Server | Harnesses | Command | Purpose |
+|---|---|---|---|
+| codebase-memory-mcp | omp, opencode, pi, claude | `codebase-memory-mcp` (PATH; `mise use -g npm:codebase-memory-mcp`) | Code intelligence knowledge graph — search, trace, architecture, impact analysis |
+| context7 | omp, opencode, claude | `npx -y @upstash/context7-mcp` | Library documentation lookup |
+| firecrawl | omp, opencode, claude (all `enabled: false`) | `https://mcp.firecrawl.dev/v2/mcp` | Web scraping; off because it needs an account key |
+| grep_app | opencode | `bunx -y @modelcontextprotocol/server-github` | GitHub API access |
+| expect | opencode | `npx -y expect-cli@latest mcp` | Terminal-expectation testing |
+| jev | opencode | `npx -y @jkudish/jev-mcp` (SystemOne via `JEV_*`, key from `NINEROUTER_API_KEY`) | TypeSafe Jev decision model |
+| genoffice | omp, opencode, pi, claude, dsh | `/Applications/GenOffice.app/Contents/Resources/cli/genoffice mcp` | GenOffice documents — 32 tools to read/write docx, xlsx, pptx and pdf, render pages, merge templates |
 
 **codebase-memory-mcp** is a high-performance code intelligence MCP server. It indexes codebases into a persistent knowledge graph for fast structural queries. It is a plain npm package, so `bootstrap.sh` installs it with `mise use -g npm:codebase-memory-mcp@latest` and every harness calls it by bare name off PATH — no absolute path, no `npx -y` wrapper. Hard-coding a path (the old `~/.local/bin/...` / `/Users/...` forms) was the bug: the binary lives wherever mise's node install puts it, so a pinned path silently became a spawn failure.
 
-**Enabled by default, opt-in per machine.** `codebase-memory-mcp` is `enabled: true` everywhere because `bootstrap.sh` guarantees the binary exists. `genoffice` is `enabled: false` (omp, OpenCode) or `lifecycle: "lazy"` (Pi) because it lives inside a macOS app bundle — flip it on after `genoffice install-cli` on a machine that actually has GenOffice. `pencil` is **not** configured anywhere: it is a macOS-only app-bundle binary (`/Applications/Pen.app/...`), so every non-macOS host paid a failed spawn per launch for a tool it could never run.
+**Enabled by default, opt-in per machine.** `codebase-memory-mcp`, `context7`,
+`grep_app`, `expect` and `jev` are `enabled: true` because `bootstrap.sh` (or
+`npx`) guarantees the command exists. `genoffice` is off or dormant everywhere —
+`enabled: false` in omp, OpenCode and the Claude template,
+`lifecycle: "lazy"` in Pi, and a `dsh-mcp-client` row that only spawns on
+demand — because the tracked command is a macOS app-bundle path. On any host
+where `genoffice install-cli` ran (Linux: `~/.local/bin/genoffice` →
+`/usr/lib/genoffice/cli/genoffice`), change the command to that path and flip
+it on. `pencil` is **not** configured anywhere: it is a macOS-only app-bundle
+binary (`/Applications/Pen.app/...`), so every non-macOS host paid a failed
+spawn per launch for a tool it could never run.
 
 
 ### Orchestrator Mode (default agent routing)

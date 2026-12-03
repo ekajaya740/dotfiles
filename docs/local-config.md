@@ -44,6 +44,21 @@ Two cases need more than a list entry:
   units, or settings snapshot is tracked, because those apply to exactly one
   machine and a public repo is the wrong place for them.
 
+## The one store two harnesses share
+
+omp and pi keep separate `mcp.json`, settings and model stores, but both read
+the same **skill collection** at `~/.agents/skills` (a symlink to
+`~/skills`). omp reads it directly (`skills.enableAgentsUser: true` in
+`omp/.omp/agent/config.yml`, one skill catalog for every harness that opts in);
+pi reaches it through the per-skill symlinks the skills CLI writes into
+`~/.pi/agent/skills/`.
+
+So installing a skill is visible in both, and in OpenCode too — that is the
+collection working as designed, not config leaking between harnesses. The
+harness-*private* pieces stay private: `enablePiUser: false` and
+`enableClaudeUser: false` keep pi's and Claude's own skill trees out of omp's
+prompt, and each harness's `mcp.json` is read only by that harness.
+
 ## Why directories need `--no-folding`
 
 `stow` folds a package into a single symlink when every file in a destination

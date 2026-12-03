@@ -8,6 +8,29 @@ section's notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.4] - 2026-12-03
+
+### Fixed
+
+- **The MCP server table described servers that are not configured.** It listed
+  `lightpanda` (registered nowhere since its package went) and implied
+  `grep_app` was everywhere. It now lists what the tracked files actually
+  register, per harness, including `context7`, `expect` and `jev`, which were
+  missing. The GenOffice note also stopped claiming the whole app bundle is
+  required: the tracked command is macOS-only, but `genoffice install-cli` puts a
+  usable binary on Linux, so the entry is a command swap rather than a
+  non-starter.
+- `README.md` says `pi/.pi/agent/mcp.json` registers two servers, not just
+  GenOffice.
+
+### Added
+
+- **`docs/local-config.md` records the one store omp and pi share.** Both load
+  the skill collection at `~/.agents/skills` (omp via
+  `skills.enableAgentsUser: true`, pi through the per-skill symlinks in
+  `~/.pi/agent/skills/`), so installing a skill shows up in both harnesses.
+  Their own `mcp.json` and `config.yml` stay private.
+
 ## [1.12.3] - 2026-12-03
 
 ### Changed

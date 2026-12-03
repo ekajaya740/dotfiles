@@ -18,7 +18,7 @@ own API):
 - **GenOffice** - desktop document suite whose in-app agent and `genoffice mcp` server use the same 9router `coder` combo (machine-local settings; see [AGENTS.md](./AGENTS.md))
 
 **Pi agent extensions:**
-- [pi-mcp-extension](https://github.com/irahardianto/pi-mcp-extension) - MCP client for Pi; serves `~/.pi/agent/mcp.json`, which registers the GenOffice server
+- [pi-mcp-extension](https://github.com/irahardianto/pi-mcp-extension) - MCP client for Pi; serves `~/.pi/agent/mcp.json`, which registers `codebase-memory-mcp` (eager) and GenOffice (lazy)
 
 ## Repository Layout
 
