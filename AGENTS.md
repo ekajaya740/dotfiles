@@ -21,7 +21,7 @@ This document provides guidelines for AI agents and automation tools working wit
 ├── dsh/.dsh/                   → ~/.dsh (DeepSeek Harness home patch; --no-folding)
 ├── omarchy/.config/hypr/       → ~/.config/hypr (Hyprland/Omarchy; Arch-only, stow manually)
 ├── claude/.claude/             → ~/.claude (deployed by claude/install.sh, NOT stowed)
-├── <thing>.local               → gitignored pointer to local config for anything not tracked
+├── LOCAL-CONFIG.md             → tracked note: what lives outside the repo, and how to promote it
 ├── hypr-lua/omarchy4/          → no config; Omarchy 4 Lua port (not stowed)
 ├── scripts/validate.sh         → the check suite; CI runs this exact script
 ├── scripts/release_dotfiles.py → tags CHANGELOG.md versions (see CI and Releases)
@@ -76,7 +76,7 @@ alters what this repo *contains* must update the docs that describe it:
 | Config file path or filename | every section and layout listing that names it |
 | New harness / tool / section | a `##` section in `AGENTS.md` and a line in `README.md` |
 | A check added to `scripts/validate.sh` | the [Validation Checklist](#validation-checklist) here, and the CI section below |
-| Pointer added or removed (`<thing>.local`) | the *Local config pointers* section |
+| A path added to or removed from `LOCAL-CONFIG.md` | that file (no other doc tracks it) |
 
 Never leave a doc describing a package, role, or path that no longer exists —
 stale docs are worse than none, because agents act on them.
@@ -235,41 +235,18 @@ guess.
   package, `--no-folding` exception, or validation added to one belongs in both.
 - Test changes in headless mode when possible
 
-## Local config pointers: `*.local`
+## Local config
 
-Not everything configurable here belongs in git. A service on one host, an
-app's own settings tree, a scratch copy being trialled — those are real config,
-and they should still be findable from this repo. The convention is a
-**root-level `*.local` symlink**:
+Some config is single-host, app-owned, or credential-bearing, so it never goes
+in this repo. [`LOCAL-CONFIG.md`](./LOCAL-CONFIG.md) is the tracked note that
+says what that config is, where each piece lives on a running host, and what it
+takes to promote one into a tracked package.
 
-```
-~/dotfiles/<thing>.local  →  wherever that thing's config lives  (gitignored)
-```
-
-`/*.local` is in `.gitignore`, so the link never ships and nothing dangles for
-anyone else. Nothing reads these links either: stow does not see them, no
-script sources them. They exist so an agent or a human can start from this
-repo, find the live config for *this* machine, and know where a candidate
-would land if it were promoted into a tracked package. Create one with:
-
-```bash
-cd ~/dotfiles && ln -sfn "$HOME/<where-it-lives>" <thing>.local
-```
-
-There are no current pointers.
-
-A pointer is a **candidate**, not a mirror: point it at wherever that config
-should live on this machine (the install tree, a scratch dir, a checkout), and
-treat it as the staging area. When a piece of it stabilises enough to be
-portable (host-specific bits moved into a globbed snippet or a template,
-secrets referenced by env var), promote that piece into a tracked package. Never
-track the pointer itself, and never let a doc describe a pointer that no longer
-exists.
-
-The 9router gateway is **retired from this repo entirely** — not a package and
-not a pointer. Its vhosts, firewall unit, settings snapshot and
-export/enforcement scripts were host-side config for one box, so they are gone;
-the gateway itself is an external service that `models.yml` reaches by URL.
+It is a **note**, not a mechanism: no symlink, nothing sourced, nothing stowed,
+nothing to create. Read it before assuming config is missing, and update its
+table in the same commit as any change to what lives outside the repo. The
+reasoning behind each exclusion — why a file cannot be tracked rather than
+simply is not — is in [`docs/local-config.md`](./docs/local-config.md).
 
 ## Common Tasks
 
@@ -323,7 +300,7 @@ cd ~/dotfiles && stow <package>
 
 ### Model Configuration
 
-All AI model traffic goes through the **9router** gateway (`https://ai.workofekajaya.com/v1`, an OpenAI-compatible proxy). Models are declared in `omp/.omp/agent/models.yml` and referenced as `9router/<model-id>`. The gateway's own config (vhosts, firewall unit, settings blob) is **not** tracked here — see *Local config pointers*.
+All AI model traffic goes through the **9router** gateway (`https://ai.workofekajaya.com/v1`, an OpenAI-compatible proxy). Models are declared in `omp/.omp/agent/models.yml` and referenced as `9router/<model-id>`. The gateway's own config is host-side, not tracked — see *Local config*.
 
 **Exception: `dsh` is not on 9router by default.** It ships pointing at
 DeepSeek's official API with `DEEPSEEK_API_KEY`, per the "direct key first"
@@ -1314,7 +1291,7 @@ After stowing, run these on each new machine:
 export NINEROUTER_API_KEY="your-key"   # add to ~/.zshenv.local
 ```
 
-The gateway's own config is not tracked here; see *Local config pointers*.
+The gateway's own config is not tracked here; see *Local config*.
 
 Or run `bootstrap.sh` which handles all of the above automatically.
 

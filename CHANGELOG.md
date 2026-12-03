@@ -8,6 +8,19 @@ section's notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.2] - 2026-12-03
+
+### Changed
+
+- **Local config is documented, not linked.** The `*.local` symlink convention
+  is gone: nothing about it survived a fresh clone, and a dangling link is worse
+  than no breadcrumb. `LOCAL-CONFIG.md` is now a tracked note listing the
+  config that lives outside this repo, where each piece lives on a running
+  host, and the checklist for promoting one into a tracked package.
+  `docs/local-config.md` carries the reasoning (secrets, app-owned files, and
+  machine state are the three reasons a path stays out), and the `/*.local`
+  gitignore rule and its `bootstrap.sh` comment are removed.
+
 ## [1.12.1] - 2026-12-03
 
 ### Changed

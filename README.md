@@ -108,7 +108,7 @@ subset never unlinks the packages you left out.
 
 - `claude/.claude/settings.json` -> merged into `~/.claude/settings.json` by `claude/install.sh` (plugin and marketplace enablement; no model keys, no status line)
 - `claude/.claude/mcp.json.template` -> merged into `~/.claude.json` by `claude/install.sh` (user-scope MCP servers)
-- `<thing>.local` -> gitignored root-level symlink to config that lives outside this repo; a pointer, not a package, see [AGENTS.md](./AGENTS.md#local-config-pointers-local)
+- `LOCAL-CONFIG.md` -> tracked note listing config that lives outside this repo, with where each piece lives and how to promote it; reasoning in [docs/local-config.md](./docs/local-config.md)
 - `hypr-lua/omarchy4/` -> Omarchy 4 Lua port (not yet stowed)
 - `~/.agents/skills` (a symlink to the separate `ekajaya740/skills` collection repo) -> **not tracked**; third-party agent skills, see *Agent Skills* below
 

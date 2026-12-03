@@ -423,8 +423,7 @@ setup_machine_specific() {
     fi
 
     # Config that lives outside this repo (a service on one host, an app's own
-    # settings tree) is exposed by a gitignored `<thing>.local` symlink and
-    # promoted later; see "Local config pointers" in AGENTS.md.
+    # settings tree) is named in LOCAL-CONFIG.md, not linked into the tree.
 
     ok "Machine-specific config applied"
 
