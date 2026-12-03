@@ -373,6 +373,7 @@ Configured in `omp/.omp/agent/mcp.json` (oMP), `opencode/.config/opencode/openco
 | codebase-memory-mcp | omp, opencode, pi, claude | `codebase-memory-mcp` (PATH; `mise use -g npm:codebase-memory-mcp`) | Code intelligence knowledge graph — search, trace, architecture, impact analysis |
 | context7 | omp, opencode, claude | `npx -y @upstash/context7-mcp` | Library documentation lookup |
 | firecrawl | omp, opencode, claude (all `enabled: false`) | `https://mcp.firecrawl.dev/v2/mcp` | Web scraping; off because it needs an account key |
+| lightpanda | **none** — installed by `bootstrap.sh`, registered in no tracked config | `lightpanda mcp` (installed to `~/.local/bin`) | Native headless browser MCP — markdown, semantic tree, structured data, JS eval |
 | grep_app | opencode | `bunx -y @modelcontextprotocol/server-github` | GitHub API access |
 | expect | opencode | `npx -y expect-cli@latest mcp` | Terminal-expectation testing |
 | jev | opencode | `npx -y @jkudish/jev-mcp` (SystemOne via `JEV_*`, key from `NINEROUTER_API_KEY`) | TypeSafe Jev decision model |
@@ -386,12 +387,17 @@ Configured in `omp/.omp/agent/mcp.json` (oMP), `opencode/.config/opencode/openco
 `enabled: false` in omp, OpenCode and the Claude template,
 `lifecycle: "lazy"` in Pi, and a `dsh-mcp-client` row that only spawns on
 demand — because the tracked command is a macOS app-bundle path. On any host
-where `genoffice install-cli` ran (Linux: `~/.local/bin/genoffice` →
-`/usr/lib/genoffice/cli/genoffice`), change the command to that path and flip
-it on. `pencil` is **not** configured anywhere: it is a macOS-only app-bundle
-binary (`/Applications/Pen.app/...`), so every non-macOS host paid a failed
-spawn per launch for a tool it could never run.
+where `genoffice install-cli` ran, change the command to the `genoffice` on
+`PATH` and flip it on; the tracked files keep the bundle path so no host's
+install location leaks into a public repo. `pencil` is **not** configured
+anywhere: it is a macOS-only app-bundle binary (`/Applications/Pen.app/...`), so
+every non-macOS host paid a failed spawn per launch for a tool it could never
+run.
 
+**`lightpanda` is installed but unwired.** `bootstrap.sh` still runs
+Lightpanda's installer so the binary is on `PATH`, but no tracked `mcp.json`
+registers it — the entry was removed from omp's when it moved to
+`codebase-memory-mcp`. Add a `lightpanda` row to a harness config to use it.
 
 ### Orchestrator Mode (default agent routing)
 

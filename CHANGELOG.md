@@ -8,6 +8,20 @@ section's notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.5] - 2026-12-03
+
+### Fixed
+
+- **`lightpanda` belongs in the MCP table after all.** 1.12.4 dropped it as
+  "registered nowhere", but `bootstrap.sh` still installs it and its row names a
+  server an operator can wire up; the row is back with an explicit
+  "registered in no tracked config" harness column instead of being deleted.
+- **The GenOffice flip instruction named this host's paths.** 1.12.4 told the
+  reader to point the command at `~/.local/bin/genoffice` →
+  `/usr/lib/genoffice/cli/genoffice`; the tracked files keep the macOS bundle
+  path and the note now says "the `genoffice` on `PATH`", so no host's install
+  layout is baked into a public repo.
+
 ## [1.12.4] - 2026-12-03
 
 ### Fixed
