@@ -1502,6 +1502,25 @@ claude plugin update mattpocock-skills
 The skill files themselves must never appear in this repo's `git status`; if
 they do, the ignore rule has been lost.
 
+### OpenCode's `skills/` is a destination, never a stow source
+
+`~/.config/opencode/skills/` holds one link per skill, created by the skills CLI
+and pointing at `~/.agents/skills/<name>` → `~/skills/<name>`. The directory is
+both **gitignored** and **excluded from stow**:
+
+|Guard|Where|Why|
+|---|---|---|
+|`opencode/.config/opencode/skills/`|`.gitignore`|Links point outside the repo; tracked here they dangle in-tree (a repo-relative `../../../.agents/skills/x` resolves to `~/dotfiles/opencode/.agents/skills/x`, which does not exist) and ship host-specific paths from a public repo|
+|`^/\.config/opencode/skills(/|$)`|`opencode/.stow-local-ignore`|Stowing it plants a second, stow-owned link set that collides with the CLI-written ones (`existing target is not owned by stow`) and aborts the whole package|
+
+This was a live regression: 38 such links were tracked, every one dangling, and
+`stow opencode` failed outright until they were removed. Tracked content stops at
+the opencode package's own config files.
+
+**`skills/` must never be deleted to resolve a stow conflict.** It holds the
+installed links; deleting them uninstalls every skill for that harness. Delete
+the *conflicting link*, not the directory.
+
 ### Notes
 
 - Claude Code gets the same upstream skills through the

@@ -2,3 +2,10 @@ node_modules
 bun.lock
 package.json
 antigravity-accounts.json
+
+# skills/ holds links into the external collection (~/.agents/skills ->
+# ~/skills), created by the skills CLI. Stowing it would plant a second set of
+# links in $HOME that stow does not own and that dangle in-tree, so it is a
+# destination only — never a stow source. Tracked content stops at this line.
+# The same path is gitignored, so neither half can creep back.
+^/\.config/opencode/skills(/|$)

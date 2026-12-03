@@ -148,6 +148,12 @@ hypr-lua/fix-snapper.sh
 .agents/skills/
 skills-lock.json
 
+# OpenCode loads that same collection. `~/.config/opencode/skills` is a stow
+# destination the skills CLI also writes into, so a tracked link per skill would
+# (a) point at a repo-external collection and dangle in-tree, and (b) ship
+# host-specific paths from a public repo. The directory is never tracked.
+opencode/.config/opencode/skills/
+
 # Python bytecode from the repo's own scripts (scripts/release_dotfiles.py)
 __pycache__/
 *.pyc
