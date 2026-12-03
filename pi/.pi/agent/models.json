@@ -19,7 +19,7 @@
     },
     "jatevo": {
       "api": "openai-completions",
-      "apiKey": "JATEVO_API_KEY",
+      "apiKey": "$JATEVO_API_KEY",
       "baseUrl": "https://2.jatevo.ai/v1",
       "authHeader": true,
       "models": [
@@ -36,7 +36,7 @@
     },
     "orcarouter": {
       "api": "openai-completions",
-      "apiKey": "ORCAROUTER_API_KEY",
+      "apiKey": "$ORCAROUTER_API_KEY",
       "baseUrl": "https://api.orcarouter.ai/v1",
       "authHeader": true,
       "models": [

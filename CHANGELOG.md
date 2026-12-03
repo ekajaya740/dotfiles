@@ -8,6 +8,17 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.11] - 2026-12-03
+
+### Fixed
+
+- **Pi sent the key's *name* as the key.** `models.json`'s `apiKey` field is a
+  value, not an env-var name: bare `"ORCAROUTER_API_KEY"` ships the literal
+  `Authorization: Bearer ORCAROUTER_API_KEY` and gets a 401. Pi interpolates
+  `$NAME`/`${NAME}` (its own `docs/models.md`), so both OrcaRouter and the
+  pre-existing Jatevo entry now use `$NAME`. omp's `apiKey:` and dsh's
+  `apiKeyEnv:` are unaffected - those fields take the env-var name by design.
+
 ## [1.12.10] - 2026-12-03
 
 ### Added
