@@ -27,8 +27,8 @@ usually a bug rather than a design decision.
 ## How a surface splits in two
 
 Every harness here splits the same way: the *declarative* files are tracked
-(omp's `config.yml`/`models.yml`/`mcp.json`, pi's `mcp.json`, dsh's home patch
-and units, the shell's rc files) and the *runtime* files are not (credentials,
+(omp's `config.yml`/`models.yml`/`mcp.json`, pi's `mcp.json`, the shell's rc
+files) and the *runtime* files are not (credentials,
 sessions, logs, plugin trees, `node_modules`). The exact paths are in
 [`../LOCAL-CONFIG.md`](../LOCAL-CONFIG.md); that file is the inventory, and this
 page does not restate it.
@@ -62,14 +62,14 @@ prompt, and each harness's `mcp.json` is read only by that harness.
 ## Why directories need `--no-folding`
 
 `stow` folds a package into a single symlink when every file in a destination
-directory belongs to the package. For `omp`, `pi` and `dsh` that is fatal: the
-destination (`~/.omp/agent`, `~/.pi/agent`, `~/.dsh`) also holds app state, so a
-folded directory means the app writes its database into the repo. Those
+directory belongs to the package. For `omp` and `pi` that is fatal: the
+destination (`~/.omp/agent`, `~/.pi/agent`) also holds app state, so a folded
+directory means the app writes its database into the repo. Those
 packages are listed in `STOW_NO_FOLDING` in `scripts/packages.sh`. The validator
 reads that list to pass `--no-folding` to `stow --simulate`, but a simulation of
 a folded package still succeeds — folding is legal. The actual guard is
-`bootstrap.sh`'s fold-hazard check, which warns when `~/.omp`, `~/.dsh` or
-`~/.pi` is a symlink.
+`bootstrap.sh`'s fold-hazard check, which warns when `~/.omp` or `~/.pi` is a
+symlink.
 
 ## Promotion checklist
 

@@ -8,6 +8,18 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.0] - 2026-12-04
+
+### Removed
+
+- **The `dsh` package.** DeepSeek Harness is gone from this repo: `dsh/` is
+  deleted, `dsh` leaves `ALL_PACKAGES`/`STOW_NO_FOLDING`, `bootstrap.sh` no
+  longer pins `@deepseek-ai/dsh` or runs its installers, and `DSH_TELEMETRY_DISABLED`
+  leaves `zsh/.zshenv`. The `cordis.patch.yml` shape check, the telemetry
+  opt-out assertions and the `stow dsh` profile assertion leave `validate.sh`
+  with it, so the YAML section is back to a plain `safe_load` with no `!!js`
+  loader. Live `~/.dsh` state was left in place, not deleted.
+
 ## [1.12.13] - 2026-12-03
 
 ### Fixed

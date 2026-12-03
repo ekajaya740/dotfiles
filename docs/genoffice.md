@@ -40,7 +40,7 @@ genoffice skill install <agent|all>  # optional: the docx/pptx op reference
 
 `mcp install` knows Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI,
 OpenCode and Windsurf. This repo registers the same server by hand for omp,
-Pi and dsh, which the command does not cover — see the MCP Servers
+OpenCode, Pi and Claude Code, which the command does not cover — see the MCP Servers
 table in the OMP section.
 
 `status: "stale"` in `mcp list --json` does **not** mean broken: it fires when
@@ -134,8 +134,8 @@ each need their own key in the `media`/`search` blocks and stay `false` in
 
 `genoffice mcp` is a stdio MCP server over all 32 CLI commands (`docs_read`,
 `docs_apply`, `sheet_read`, `slides_*`, `pdf_read`, `render`, `merge`, …). It is
-registered in omp, OpenCode, Claude Code, Pi and dsh — see the MCP
-Servers table in the OMP section. Pi needs the `pi-mcp-extension` package
+registered in omp, OpenCode, Claude Code and Pi — see the MCP Servers table
+in the OMP section. Pi needs the `pi-mcp-extension` package
 (`pi install npm:pi-mcp-extension`) because Pi 0.87 has no built-in MCP. Its
 entry uses `"lifecycle": "lazy"` (the schema's default), so the server only
 starts on `/mcp:start` — the right posture for a macOS-only binary that does not

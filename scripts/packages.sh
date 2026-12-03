@@ -13,25 +13,22 @@
 
 # Every package the scripts may stow, in a stable order. resolve_selection()
 # emits in this order so output is deterministic.
-ALL_PACKAGES=(nvim tmux zsh vim opencode omp pi dsh)
+ALL_PACKAGES=(nvim tmux zsh vim opencode omp pi)
 
 # Packages whose target directory also holds app-managed state. These must be
 # stowed with --no-folding, or stow folds the whole directory into a single
 # symlink pointing into the repo and the app writes its state into git.
 #   omp:  ~/.omp holds agent/ (DBs, sessions), cache/, plugins/, logs/
 #   (pen was removed: Pen only ships on macOS and is unused here)
-#   dsh:  ~/.dsh holds profiles/ (pnpm-managed), logs/, and .credentials.yaml;
-#         the package also targets ~/.config/dsh and ~/.config/systemd/user,
-#         both of which hold app-managed state beside the stowed files.
 #   pi:   ~/.pi/agent holds auth.json, sessions/ and npm/ (packages)
-STOW_NO_FOLDING=(omp dsh pi)
+STOW_NO_FOLDING=(omp pi)
 
 # Named groups for the --harness / --editor / --shell shortcuts.
 PACKAGE_GROUPS=(harness editor shell)
 
 group_packages() {
     case "$1" in
-        harness) printf '%s\n' omp opencode pi dsh ;;
+        harness) printf '%s\n' omp opencode pi ;;
         editor)  printf '%s\n' nvim vim ;;
         shell)   printf '%s\n' zsh tmux ;;
         *) return 1 ;;

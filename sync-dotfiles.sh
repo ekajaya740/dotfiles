@@ -96,7 +96,7 @@ for pkg in ${STOW_SELECTION[@]+"${STOW_SELECTION[@]}"}; do
 done
 
 # Guard against secrets that surfaced from an app writing state into a stowed
-# dir (see the omp, dsh and pi --no-folding notes above). Tracked files only, and
+# dir (see the omp and pi --no-folding notes above). Tracked files only, and
 # this script is excluded so the pattern below cannot match itself.
 secret_re='sk_live_[A-Za-z0-9]{16}|sk-ant-[A-Za-z0-9_-]{20}|ghp_[A-Za-z0-9]{36}|BEGIN [A-Z ]*PRIVATE KEY'
 secret_hits=$(git ls-files -z -- . ':!sync-dotfiles.sh' | xargs -0 grep -lIE "$secret_re" 2>/dev/null || true)

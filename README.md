@@ -41,16 +41,9 @@ top-level directory.
 - `omp/.omp/agent/mcp.json` -> `~/.omp/agent/mcp.json` (MCP servers)
 - `pi/.pi/agent/mcp.json` -> `~/.pi/agent/mcp.json` (MCP servers for the `pi-mcp-extension`)
 - `pi/.pi/agent/models.json` -> `~/.pi/agent/models.json` (provider + model declarations)
-- `dsh/.dsh/cordis.patch.yml` -> `~/.dsh/cordis.patch.yml` (DeepSeek Harness home-level patch; stow with `--no-folding`)
-- `dsh/.config/systemd/user/`, `dsh/bin/dsh-web-cookie-refresh` -> `~/.config/systemd/user/`, `~/bin/` (web profile unit + daily cookie re-mint)
-- `dsh/.dsh-superagent-personal/cordis.patch.yml` -> `~/.dsh-superagent-personal/cordis.patch.yml` (second instance's home patch; stowed with `--no-folding`)
-- `dsh/.config/systemd/user/dsh-superagent-personal{, -check}.{service,timer}` -> `~/.config/systemd/user/` (superagent-personal instance, port 3091, + hourly health check)
-- `dsh/.dsh/profiles/{web,headless,tui}/` -> `~/.dsh/profiles/` (**seeded** by `dsh/install.sh --profiles`, not stowed — dsh rewrites these with `writeFileAtomic`, which would sever a symlink)
-- `dsh/.dsh-superagent-personal/profiles/superagent-personal/` -> the same path under `~/.dsh-superagent-personal/` (**seeded**, same reason)
-- `dsh/local-plugins/<name>/` -> `~/.dsh-local-plugins/<name>` (**linked** by `dsh/install.sh --local-plugins`, not stowed) — the five first-party plugins the `web` profile depends on as relative `link:` deps, so no seed needs an absolute path
 - `omarchy/.config/hypr/` -> `~/.config/hypr` (Hyprland/Omarchy; **Arch-only, stow by hand** — not in `STOW_PACKAGES`)
 
-`omp`, `dsh` and `pi` share their target directory with app-managed state
+`omp` and `pi` share their target directory with app-managed state
 (databases, sessions, credentials), so they must be stowed with `--no-folding`
 (handled by `bootstrap.sh` and `sync-dotfiles.sh` via `STOW_NO_FOLDING`).
 
@@ -59,42 +52,6 @@ top-level directory.
 which is never tracked and would otherwise abort a real restow after one Finder
 browse of a package.
 
-**DeepSeek Harness (`dsh`)** is pinned by `bootstrap.sh` and set up as the
-long-term replacement for `omp`. The home-level patch is stowed and each
-profile's config is seeded from the repo; the swarm and kanban are
-first-party/native and everything else is per-profile:
-
-- **In-process multi-agent swarm** — `subagent` / `subagent-spawn-in-process` /
-  `subagent-fork-in-process` ship in `dsh-base`, with `tool-subagent` and
-  `tool-subagent-control` as the model-facing delegation tools. Per-subagent
-  model selection is first-party (`modelSelectionSettings`), so mirroring omp's
-  `modelRoles` needs no plugin. Nothing shells out to Codex or Claude Code —
-  those backends are absent from the pinned release.
-- **Kanban** — `@dsh-suite/plugin-team-board` gives a shared board
-  (`ctx.teamBoard`) with `task_create` / `task_claim` / `task_update` visible
-  across agents and subagents, persisted at `$DSH_HOME/team-board/board.json`.
-  Verify its tools reach a web session first: in `web` the model-facing tools
-  are owned by the agent preset, so a profile plugin that registers on the host
-  plane may not be visible to the agent.
-- **Profiles** — `web` (browser UI), `headless` (one-shot CLI) and `tui`.
-  Native multi-profile: plugins are per-profile. Each profile's
-  `cordis.patch.yml`/manifest is versioned and **copied** into `~/.dsh/profiles/`
-  by `dsh/install.sh --profiles` (`--capture` pulls live edits back), because
-  dsh rewrites config with `writeFileAtomic` and `rename()` would replace a
-  symlink instead of writing through it. `node_modules/` and lockfiles stay
-  machine-local.
-- **Telemetry** — three egresses. `session-log-deepseek` (message text) and
-  `plugin-package-inventory-deepseek` are switched off with `enabled: false` in
-  the home patch; `session-telemetry-otel` **cannot** be disabled from config and
-  uses `DSH_TELEMETRY_DISABLED=1` in `zsh/.zshenv`.
-- **Remote access** is Tailscale-only, never a public `0.0.0.0` bind, because
-  the agent has a shell. This host terminates TLS in nginx on the tailnet IP and
-  proxies to loopback, with the dsh session cookie re-minted daily by
-  `dsh-web-cookie.timer`; `dsh-tailscale-gateway` is the plugin alternative.
-
-See the *DeepSeek Harness (dsh)* section in [AGENTS.md](./AGENTS.md) for the row
-map, layer order, and plugin commands.
-
 ### Stowing a subset
 
 `bootstrap.sh` and `sync-dotfiles.sh` accept the same selection flags, so a
@@ -102,7 +59,7 @@ fresh machine can take just the harness configs:
 
 ```bash
 ./bootstrap.sh --harness --skip-deps --sync-only   # harness configs only
-./bootstrap.sh --only omp,dsh                      # arbitrary subset
+./bootstrap.sh --only omp,pi                       # arbitrary subset
 ./sync-dotfiles.sh --sync-only --harness           # daily sync, harness only
 ```
 
@@ -285,9 +242,9 @@ mkdir -p ~/.config/opencode
 cd ~/dotfiles
 stow nvim tmux zsh vim opencode
 
-# omp, dsh and pi share their target directory with app state, so they
+# omp and pi share their target directory with app state, so they
 # must not be folded (see STOW_NO_FOLDING in scripts/packages.sh).
-stow --no-folding omp dsh pi
+stow --no-folding omp pi
 ```
 
 ### 4) Install mise and dev tools

@@ -54,7 +54,7 @@ while [[ $# -gt 0 ]]; do
             echo "  --only LIST    Stow only these, comma-separated"
             echo "                 e.g. --only omp,opencode"
             echo "  --harness      Shortcut for the agent harness configs"
-            echo "                 (omp opencode pi dsh)"
+            echo "                 (omp opencode pi)"
             echo "  --editor       Shortcut for nvim vim"
             echo "  --shell        Shortcut for zsh tmux"
             echo "  --all          Stow every package (the default)"
@@ -354,12 +354,7 @@ setup_mise() {
         eval "$("$mise_bin" activate bash --shims)"
     fi
 
-    # Install dev tools via mise. dsh (DeepSeek Harness) comes from the npm
-    # backend — `mise use -g npm:@deepseek-ai/dsh@<ver>` — so it is pinned like
-    # every other tool here. It is a developer preview that ships
-    # compatibility-breaking changes, so pin a version rather than tracking
-    # @latest, and bump deliberately.
-    info "installing node, yarn, make, neovim, vim, opencode, pi, dsh via mise"
+    info "installing node, yarn, make, neovim, vim, opencode, pi via mise"
     mise use -g \
         node@lts \
         yarn@latest \
@@ -367,8 +362,7 @@ setup_mise() {
         neovim@stable \
         vim@latest \
         opencode@latest \
-        pi@latest \
-        "npm:@deepseek-ai/dsh@${DSH_VERSION:-0.2.3-alpha.2}"
+        pi@latest
 
     ok "mise tools installed"
 
@@ -413,15 +407,6 @@ setup_machine_specific() {
         bash "$DOTFILES_REPO/claude/install.sh" || warn "claude MCP merge had errors (non-fatal)"
     fi
 
-    # dsh (DeepSeek Harness): the service env holds provider keys and the
-    # profile plugin set is machine state, so neither can be stowed. The script
-    # creates the env from the template and (with --plugins) replays plugins.txt.
-    # Only the env is created here — replaying plugins needs the dsh CLI on PATH
-    # and would rewrite the profile on every bootstrap, so it stays opt-in.
-    if [[ -f "$DOTFILES_REPO/dsh/install.sh" ]]; then
-        bash "$DOTFILES_REPO/dsh/install.sh" || warn "dsh wiring had errors (non-fatal)"
-    fi
-
     # Config that lives outside this repo (a service on one host, an app's own
     # settings tree) is named in LOCAL-CONFIG.md, not linked into the tree.
 
@@ -452,7 +437,7 @@ post_install_checks() {
     # must stay real directories, never symlinks into the repo — otherwise the
     # app writes state (sessions, tokens) into git. Mirrors STOW_NO_FOLDING.
     local folded=()
-    local state_dirs=("$HOME/.omp" "$HOME/.dsh" "$HOME/.pi")
+    local state_dirs=("$HOME/.omp" "$HOME/.pi")
     for d in "${state_dirs[@]}"; do
         [[ -L "$d" ]] && folded+=("$d")
     done

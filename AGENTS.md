@@ -18,7 +18,6 @@ This document provides guidelines for AI agents and automation tools working wit
 ├── opencode/.config/opencode/  → ~/.config/opencode/
 ├── omp/.omp/agent/             → ~/.omp/agent (config + models only; --no-folding)
 ├── pi/.pi/agent/               → ~/.pi/agent (mcp.json + models.json; --no-folding)
-├── dsh/.dsh/                   → ~/.dsh (DeepSeek Harness home patch; --no-folding)
 ├── omarchy/.config/hypr/       → ~/.config/hypr (Hyprland/Omarchy; Arch-only, stow manually)
 ├── claude/.claude/             → ~/.claude (deployed by claude/install.sh, NOT stowed)
 ├── LOCAL-CONFIG.md             → tracked note: what lives outside the repo, and how to promote it
@@ -37,7 +36,7 @@ different sync rules and different failure modes.
 
 | Category | Packages | What it is | Sync rule |
 |----------|----------|------------|-----------|
-| **Agent harness** (stowed) | `omp`, `opencode`, `pi`, `dsh` | Config for an AI coding/chat harness | Stow the *config only*. The harness's own state (sessions, DBs, plugins, caches) stays machine-local — see each section below. |
+| **Agent harness** (stowed) | `omp`, `opencode`, `pi` | Config for an AI coding/chat harness | Stow the *config only*. The harness's own state (sessions, DBs, plugins, caches) stays machine-local — see each section below. |
 | **Other** (stowed) | `nvim`, `tmux`, `zsh`, `vim`, `omarchy` | Editor, multiplexer, shell, WM | Straight stow; these own their whole config dir. |
 | **Deployed / not stowed** | `claude`, `hypr-lua` | Installer scripts, unshipped ports | Never stowed. Run the package's own script (`claude/install.sh`). |
 
@@ -49,7 +48,7 @@ list, the group shortcuts, and the `--no-folding` rule; `bootstrap.sh`,
 second list to keep in sync.
 
 Harness packages that share a directory with app state must be stowed with
-`--no-folding` (`omp`, `dsh`, `pi`), or the app writes its state into the repo
+`--no-folding` (`omp`, `pi`), or the app writes its state into the repo
 — see `STOW_NO_FOLDING` in `scripts/packages.sh`.
 
 **Safety Rules**. `claude` is different again: it is not stowed at all (the
@@ -154,15 +153,15 @@ If symlinks break or need refresh, prefer the scripts, which apply the correct
 cd ~/dotfiles
 ./sync-dotfiles.sh --sync-only              # restow every package
 ./sync-dotfiles.sh --sync-only --harness    # restow only the harness configs
-./sync-dotfiles.sh --sync-only --only omp,dsh
+./sync-dotfiles.sh --sync-only --only omp,pi
 ```
 
-By hand, the flags are on you — `omp`, `dsh` and `pi` must not be folded:
+By hand, the flags are on you — `omp` and `pi` must not be folded:
 
 ```bash
 cd ~/dotfiles
 stow nvim tmux zsh vim opencode            # packages that fold safely
-stow --no-folding omp dsh pi               # packages holding app state
+stow --no-folding omp pi                   # packages holding app state
 
 # Arch/Omarchy hosts only — ~/.config/hypr does not exist on macOS.
 stow omarchy
@@ -176,12 +175,12 @@ rather than quietly stowing nothing.
 
 ```bash
 ./bootstrap.sh --harness --skip-deps --sync-only   # relink harness configs only
-./bootstrap.sh --only omp,dsh                      # arbitrary subset
+./bootstrap.sh --only omp,pi                       # arbitrary subset
 ./bootstrap.sh --editor --shell                    # nvim vim zsh tmux
 ./bootstrap.sh --all                               # the default
 ```
 
-Groups: `harness` (`omp opencode pi dsh`), `editor` (`nvim vim`),
+Groups: `harness` (`omp opencode pi`), `editor` (`nvim vim`),
 `shell` (`zsh tmux`). `--sync-only` skips toolchain setup (mise, oh-my-zsh,
 p10k, fzf) and only restows; `--skip-deps` additionally skips system packages.
 `--only` and a group flag may be combined, and duplicates are collapsed.
@@ -247,8 +246,8 @@ guess.
   references, and fail with 401.
 - **Symlinks point one way: repo → `$HOME`.** Never make a tracked directory the
   parent of machine state. If an app writes state into a stowed dir, stow with
-  `--no-folding` and add a `.gitignore` rule for the state files. `omp`, `dsh`
-  and `pi` are all in this category, and their `STOW_NO_FOLDING` entries must stay
+  `--no-folding` and add a `.gitignore` rule for the state files. `omp` and
+  `pi` are both in this category, and their `STOW_NO_FOLDING` entries must stay
   in sync across `bootstrap.sh`, `sync-dotfiles.sh`, and `scripts/validate.sh`.
   Without `--no-folding`, `stow omp` folds all of `~/.omp` into a single
   symlink, and the agent's databases and sessions land in the repo.
@@ -340,11 +339,8 @@ DeepSeek entries, each declared with a real `cost` block and a positive
 `contextWindow` - the same rule `validate.sh` enforces for **every** provider
 (not just 9router), because omp compacts on a fictional ceiling otherwise.
 
-**Exception: `dsh` is not on 9router by default.** It ships pointing at
-DeepSeek's official API with `DEEPSEEK_API_KEY`, per the "direct key first"
-choice — see the dsh *Model Routing and Gateways* section for the 9router
-recipe. Every other harness (omp, opencode, pi) has 9router plus these extra
-routes declared; only omp's `modelRoles` actually selects one.
+Every harness here (omp, opencode, pi) has 9router plus these extra routes
+declared; only omp's `modelRoles` actually selects one.
 
 | Role | Model | Purpose |
 |------|-------|---------|
@@ -406,7 +402,7 @@ stow omp
 
 ### MCP Servers
 
-Configured in `omp/.omp/agent/mcp.json` (oMP), `opencode/.config/opencode/opencode.json` (OpenCode), `pi/.pi/agent/mcp.json` (Pi — read by the `pi-mcp-extension`), `dsh/.dsh/cordis.patch.yml` (dsh — an `@deepseek-ai/dsh-mcp-client` row), and `claude/.claude/mcp.json.template` (Claude Code — merged into `~/.claude.json` by `claude/install.sh`). The `jev` MCP server used to be registered by the `jev-router` Claude plugin; that plugin went with the jev CLI, so no Claude-side plugin is wired from this repo.
+Configured in `omp/.omp/agent/mcp.json` (oMP), `opencode/.config/opencode/opencode.json` (OpenCode), `pi/.pi/agent/mcp.json` (Pi — read by the `pi-mcp-extension`), and `claude/.claude/mcp.json.template` (Claude Code — merged into `~/.claude.json` by `claude/install.sh`). The `jev` MCP server used to be registered by the `jev-router` Claude plugin; that plugin went with the jev CLI, so no Claude-side plugin is wired from this repo.
 
 | Server | Harnesses | Command | Purpose |
 |---|---|---|---|
@@ -417,7 +413,7 @@ Configured in `omp/.omp/agent/mcp.json` (oMP), `opencode/.config/opencode/openco
 | grep_app | opencode | `bunx -y @modelcontextprotocol/server-github` | GitHub API access |
 | expect | opencode | `npx -y expect-cli@latest mcp` | Terminal-expectation testing |
 | jev | opencode | `npx -y @jkudish/jev-mcp` (SystemOne via `JEV_*`, key from `NINEROUTER_API_KEY`) | TypeSafe Jev decision model |
-| genoffice | omp, opencode, pi, claude, dsh | `/Applications/GenOffice.app/Contents/Resources/cli/genoffice mcp` | GenOffice documents — 32 tools to read/write docx, xlsx, pptx and pdf, render pages, merge templates |
+| genoffice | omp, opencode, pi, claude | `/Applications/GenOffice.app/Contents/Resources/cli/genoffice mcp` | GenOffice documents — 32 tools to read/write docx, xlsx, pptx and pdf, render pages, merge templates |
 
 **codebase-memory-mcp** is a high-performance code intelligence MCP server. It indexes codebases into a persistent knowledge graph for fast structural queries. It is a plain npm package, so `bootstrap.sh` installs it with `mise use -g npm:codebase-memory-mcp@latest` and every harness calls it by bare name off PATH — no absolute path, no `npx -y` wrapper. Hard-coding a path (the old `~/.local/bin/...` / `/Users/...` forms) was the bug: the binary lives wherever mise's node install puts it, so a pinned path silently became a spawn failure.
 
@@ -425,8 +421,8 @@ Configured in `omp/.omp/agent/mcp.json` (oMP), `opencode/.config/opencode/openco
 `grep_app`, `expect` and `jev` are `enabled: true` because `bootstrap.sh` (or
 `npx`) guarantees the command exists. `genoffice` is off or dormant everywhere —
 `enabled: false` in omp, OpenCode and the Claude template,
-`lifecycle: "lazy"` in Pi, and a `dsh-mcp-client` row that only spawns on
-demand — because the tracked command is a macOS app-bundle path. On any host
+`lifecycle: "lazy"` in Pi — because the tracked command is a macOS app-bundle
+path. On any host
 where `genoffice install-cli` ran, change the command to the `genoffice` on
 `PATH` and flip it on; the tracked files keep the bundle path so no host's
 install location leaks into a public repo. `pencil` is **not** configured
@@ -467,547 +463,7 @@ OMP section. Install steps, the `ai-settings.json` provider recipe (including
 the `provider: "custom"` trap) and the empty-model-dropdown diagnosis are in
 [docs/genoffice.md](./docs/genoffice.md).
 
-## DeepSeek Harness (dsh)
-
-[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`) is
-DeepSeek's open-source agent harness — "everything is a plugin", built on the
-[Cordis](https://github.com/cordiverse/cordis) plugin framework. It is the
-intended long-term replacement for `omp` here, so it is stowed alongside it
-rather than added as an ad-hoc install.
-
-### Config Files Managed in This Repo
-
-Stowed (symlinked, `--no-folding`):
-
-- `dsh/.dsh/cordis.patch.yml` → `~/.dsh/cordis.patch.yml` (home-level patch)
-- `dsh/.config/systemd/user/dsh-web.service` → `~/.config/systemd/user/` (the web
-  profile as a user unit, loopback `127.0.0.1:3080`)
-- `dsh/.config/systemd/user/dsh-web-cookie.{service,timer}` → `~/.config/systemd/user/`
-  (daily re-mint of the nginx cookie snippet; see *Web UI Access* below)
-- `dsh/bin/dsh-web-cookie-refresh` → `~/bin/` (the script those units run)
-- `dsh/etc/nginx/sites-available/dsh.workofekajaya.com` → root-owned install
-  copy, **not stowed** (`^/etc(/|$)` in `dsh/.stow-local-ignore`); installing it
-  is a manual `sudo cp`, see *Web UI Access* below.
-- `dsh/.dsh-superagent-personal/cordis.patch.yml` → `~/.dsh-superagent-personal/cordis.patch.yml`
-  (home-level patch of the superagent-personal instance, port 3091)
-- `dsh/.config/systemd/user/dsh-superagent-personal{,-check}.{service,timer}` →
-  `~/.config/systemd/user/` (the instance and its hourly health check)
-
-Seeded, not stowed (copied by `dsh/install.sh --profiles`), one tree per DSH_HOME:
-
-| repo | live |
-|------|------|
-| `dsh/.dsh/profiles/{web,headless,tui}/…` | `~/.dsh/profiles/<name>/` |
-| `dsh/.dsh-superagent-personal/profiles/superagent-personal/…` | `~/.dsh-superagent-personal/profiles/superagent-personal/` |
-
-Each seeded profile carries `cordis.patch.yml`, `package.json`,
-`pnpm-workspace.yaml` and (where present) `compatibility.json`.
-
-Linked, not stowed (by `dsh/install.sh --local-plugins`):
-
-- `dsh/local-plugins/<name>/` → `~/.dsh-local-plugins/<name>` — the five
-  first-party plugins the web profile depends on as relative `link:` deps.
-
-Never tracked: `.credentials.yaml`, `logs/`, `sessions/`, `state/`, `storages/`,
-`profiles/*/node_modules/`, `profiles/*/pnpm-lock.yaml`.
-
-### Layer Order
-
-`dsh` composes its effective config over an empty root, applying layers
-lowest-priority first. Later layers win per row:
-
-1. each bundle patch named in the profile manifest's `dsh.profile.bundles`
-2. the profile's own `cordis.patch.yml`
-3. the **home-level** `$DSH_HOME/cordis.patch.yml` — the file this repo syncs,
-   applied to every profile, so it is the right place for machine-wide settings
-4. each `--patch <path>` overlay, in argv order
-
-**A patch replaces the targeted row's complete `config` value — it does not
-deep-merge keys.** A partial patch silently drops every key it does not restate.
-
-### Profile Config Is Seeded, Never Symlinked
-
-The profile's own `cordis.patch.yml` and manifest *are* versioned — they carry
-the MCP rows (Hevy, arXiv), the `hmr`/`locale` rows, `patchReload: live` and the
-9router route, and losing them means rebuilding by hand. But three constraints
-shape how they land:
-
-1. **`dsh` claims a profile directory exclusively** — the launcher rejects a
-   target whose directory already exists. So the seeds cannot be stowed; a
-   stowed `~/.dsh/profiles/web/` would make `dsh web` fail on a fresh machine.
-2. **`dsh` writes config with `writeFileAtomic`**, which writes a temp sibling
-   and `rename()`s it over the target. `rename()` *replaces* a symlink instead
-   of writing through it, so a stowed link is silently severed on the first
-   settings save or `dsh plugin add`. This is the same reason the service env is
-   copied. `dsh/.stow-local-ignore` excludes `^/\.dsh/profiles(/|$)` — note the
-   leading `"/"`, because stow matches patterns against a `/`-prefixed
-   package-relative path.
-3. **pnpm owns `package.json` and the lockfile.** It rewrites the manifest in
-   place and preserves symlinks, but `pnpm-lock.yaml` churns on every install and
-   is derived, so it stays machine-local.
-
-`dsh/install.sh` therefore seeds the repo copies into `~/.dsh/profiles/` and
-never overwrites a file that already exists with different content — it reports
-the drift instead, because the live copy may hold a settings change made in the
-UI. `./install.sh --capture` copies live edits back into the repo, which is the
-step to run after changing settings in the dashboard.
-
-**`--capture` is not the fix for a stripped profile.** The seeded copies are the
-record of intent; a live profile can be older and emptier (a fresh `dsh web`
-boot writes its own stub `cordis.patch.yml`, and an untouched profile has
-`dependencies: {}`). Capturing that state deletes the rows above from the repo.
-Check `git diff` and the file mtimes first; when the repo is the newer side,
-re-seed instead:
-
-```bash
-cp -a ~/.dsh/profiles/web ~/.dsh/.backup-profiles-$(date +%Y%m%d)/
-./dsh/install.sh --profiles          # or: cp the seed over the live file
-```
-
-**Host-specific values stay out of the seeds.** The five first-party plugins
-used to be `link:` deps to absolute paths on one box, and the arXiv MCP row
-named an absolute `/home/<user>/.local/bin/...` — both are now portable:
-
-- the plugins are **vendored** at `dsh/local-plugins/<name>` and reached through
-  a relative dep, `link:../../../.dsh-local-plugins/<name>`, which resolves from
-  `~/.dsh/profiles/web` to `~/.dsh-local-plugins/<name>`. `install.sh
-  --local-plugins` creates that symlink chain on any host.
-- the arXiv row uses `!!js process.env.HOME + '/.local/bin/arxiv-mcp-server'`.
-
-`scripts/validate.sh` enforces the rule on every **tracked** seed (an untracked
-seed, such as the PROFILL one, is not shipped and is skipped).
-
-### Not Synced (machine-local state and secrets)
-
-| Path | Why it stays local |
-|------|--------------------|
-| `.credentials.yaml` | **Provider API keys** |
-| `logs/` | Startup diagnostics that can echo credential values |
-| `profiles/*/node_modules/` | pnpm-managed dependency tree |
-| `profiles/*/pnpm-lock.yaml` | Derived from the manifest; churns on every install |
-
-The root `.gitignore` ignores everything under `dsh/.dsh/` and re-admits only
-`cordis.patch.yml` at the home level and, per profile, `cordis.patch.yml`,
-`package.json`, `pnpm-workspace.yaml` and `compatibility.json` — so a fold or a
-stray `git add` cannot leak secrets or vendored packages.
-
-### Stowing
-
-`~/.dsh` also holds the state above, so the package **must** be stowed with
-`--no-folding`. Plain `stow dsh` on a machine without an existing `~/.dsh` would
-replace the directory with a symlink into the repo and let `dsh` write its
-credentials there.
-
-```bash
-cd ~/dotfiles
-stow --no-folding dsh
-```
-
-`bootstrap.sh` and `sync-dotfiles.sh` handle this automatically (`dsh` is in
-`STOW_NO_FOLDING`).
-
-### Installing Plugins
-
-Plugins are managed per profile through pnpm, so they are machine-local and
-never tracked here:
-
-```bash
-dsh plugin --profile web add <package>     # initializes the profile if missing
-dsh plugin --profile web remove <package>
-```
-
-The CLI ships `@deepseek-ai/dsh-mcp-client` for patch layers, but **no MCP
-server is enabled by default**, because each server command is trusted
-executable code outside the agent sandbox. This repo's home patch mounts
-exactly one — `genoffice` (`genoffice mcp`, the document engine) — as row
-`mcp-genoffice`; its tools reach the model as
-`mcp__genoffice__<name>`. Verify with:
-
-```bash
-dsh --profile web --dump-config | grep -A5 mcp-genoffice
-dsh --profile headless "list your mcp__genoffice__ tools"
-```
-
-`dsh-mcp-client` is bundled with the pinned release, so the row needs no
-`dsh plugin add`. The launcher resolves the app bundle itself and runs the
-bundled CLI on the app's own Electron-as-Node runtime, so it works even under
-a scrubbed `PATH`.
-
-### Multi-Agent Swarm (in-process)
-
-The swarm is **first-party and already mounted by `dsh-base`** — nothing extra
-to install. The native equivalent of omp's `task` tool:
-
-| Row | Package | Role |
-|-----|---------|------|
-| `subagent` | `@deepseek-ai/dsh-subagent` | Registry seam (`ctx.subagents`) |
-| `subagent-spawn-in-process` | `@deepseek-ai/dsh-subagent-spawn-in-process` | Fresh child agent, provider name `spawn` |
-| `subagent-fork-in-process` | `@deepseek-ai/dsh-subagent-fork-in-process` | Child seeded from a prefix of the parent context, provider name `fork` |
-| `tool-subagent` | `@deepseek-ai/dsh-tool-subagent` | Model-facing `subagent` tool (backgroundMode `continuable`) |
-| `tool-subagent-fork` | `@deepseek-ai/dsh-tool-subagent` | Same tool bound to the `fork` provider |
-| `tool-subagent-control` | `@deepseek-ai/dsh-tool-subagent-control` | `send_message`, `interrupt_agent`, `list_agents` |
-
-Row ids are version-specific — these are from the pinned `0.2.3-alpha.2` bundle,
-where `subagent-spawn`/`subagent-fork` and `telemetry-otel` were renamed. An
-unmatched patch target is reported on stderr, so re-verify against
-`@deepseek-ai/dsh-base`'s `cordis.patch.yml` whenever `DSH_VERSION` moves.
-
-Fork vs spawn is the useful distinction: **fork** inherits the parent's context
-prefix (for follow-on work that needs the conversation), **spawn** starts clean
-(for independent tasks). That mirrors omp routing exploration to a fresh
-sub-agent.
-
-**No Codex or Claude Code backend is involved, and none needs disabling.**
-Earlier dsh releases mounted `subagent-codex` and `subagent-claude-code`
-product providers; the pinned release has dropped them, so the swarm is
-in-process by default. Do **not** re-add patch rows for those ids — they are
-unmatched targets in this version and would warn on every boot.
-
-**Per-subagent model routing is first-party** — the omp `modelRoles` analogue
-needs no plugin. The shipped preset mounts the delegation tool with
-`modelSelectionSettings: true`:
-
-```yaml
-- id: tool-subagent
-  name: '@deepseek-ai/dsh-tool-subagent'
-  config:
-    provider: spawn
-    toolName: subagent
-    modelSelectionSettings: true      # exposes provider/model/reasoning_effort
-    backgroundMode: continuable
-```
-
-That setting makes the tool expose provider/model/reasoning-effort selection to
-the delegating model plus a `list_subagent_models` tool, and it is a Web
-Settings toggle (row `subagent-model-selection-settings`). So where omp pins
-static roles in `modelRoles`, dsh lets the orchestrator choose per delegation.
-
-### Multi-Agent Kanban
-
-A kanban board with a dispatcher is `auto_decompose` plus a periodic
-claim/assign tick across workers. dsh has no single first-party equivalent; it
-splits across two pieces:
-
-| Concern | dsh |
-|---------|-----|
-| Board with claim/assign across agents | `@dsh-suite/plugin-team-board` (community) |
-| Decompose + run orchestration | `@deepseek-ai/dsh-tool-workflow` (first-party) |
-| Workers | the in-process swarm above |
-
-`@dsh-suite/plugin-team-board` materializes its state as a Cordis **service key
-`ctx.teamBoard`** (not a module global), so the board is visible across sessions
-and subagents, and exposes `task_create` / `task_claim` / `task_update` /
-`task_list` / `task_delete` as model tools. It persists to
-`$DSH_HOME/team-board/board.json`, which is the source of truth across restarts
-(the session journal does not survive a process restart). A visual panel lives
-at Settings → Plugins → Team Board.
-
-**Verify before relying on it.** In the `web` profile the model-facing tools are
-owned by the **agent preset**, not the host plane: the web bundle disables the
-host copies of `tool-subagent`, `tool-subagent-fork`, `tool-subagent-control`,
-`tool-subagent-list-agents` and `tool-workflow` (`disabled: true` in
-`@deepseek-ai/dsh-web-app`'s `cordis.patch.yml`), and the preset's
-`presets/standard.patch.yml` mounts its own. Each agent reads the merged catalog
-its scope chain selects, so a profile-installed plugin registering into the
-global layer *should* reach the agent — but a plugin that registers tools only
-for the host plane may be invisible in a web session.
-
-The check is one command, and it is worth running before building on this:
-
-```bash
-dsh plugin --profile web add @dsh-suite/plugin-team-board
-dsh --profile web --dump-config | grep -A3 team-board   # is it mounted, and where?
-# then in a web session: does the model actually have task_create/task_claim?
-```
-
-If the tools do not appear, the fallback is to copy the shipped preset and add
-the rows there — preset edits are the supported route for changing what an
-agent's model can call. The same caveat applies to **every** tool-providing
-plugin in this setup, not just the board.
-
-### Model Routing and Gateways
-
-Two adapters ship, and they are for different jobs:
-
-| Adapter | Route | API shape | Use when |
-|---------|-------|-----------|----------|
-| `@deepseek-ai/dsh-llm-deepseek` | `deepseek-official` | **Anthropic Messages** (`/v1/messages`) | Direct DeepSeek only |
-| `@deepseek-ai/dsh-llm-pi-ai` | per-provider, from `providers` | pi-ai catalogs | **Multi-provider or OpenAI-compatible gateways** |
-
-**The Messages detail matters.** `llm-deepseek` is not a chat-completions
-client: its default root is `https://api.deepseek.com/anthropic` and model
-requests append `/v1/messages`. That is exactly the shape 9router already
-serves — `https://ai.workofekajaya.com/v1/messages` — so the adapter fits the
-gateway without a translation layer, and the adapter's rule that "an exact final
-`/v1` segment is reused" lines up with that base URL. (Claude Code does *not*
-use this route — it stays on Anthropic's own API; see its section below.)
-
-Use the **public** gateway, not `127.0.0.1:20128`: the local endpoint only
-exists on this Mac, so a remote `headless` box would fail with a connection
-error. Point `baseURL` at `https://ai.workofekajaya.com` and let the adapter
-append `/v1/messages`:
-
-```yaml
-- id: llm-deepseek
-  config:
-    apiKeyEnv: NINEROUTER_API_KEY
-    baseURL: https://ai.workofekajaya.com
-    models:                       # advisory catalog; ids pass through to the wire
-      - id: coder
-        name: coder
-      - id: advisor
-        name: advisor
-```
-
-**The route row alone is not enough — a second row selects the model.** A patch
-row registers a provider route; it does not make that route the one agents
-call. The selection lives in the `agent-default-model` row, which ships
-pointing at `provider: deepseek-official` / `model: deepseek-flash`. Against
-9router that model id does not exist, so the turn fails with
-`INVALID_REQUEST: [400]: deepseek-flash is not a valid model ID` — verified
-2026-10-23. Both rows are required:
-
-```yaml
-# ...the llm-deepseek row above, plus:
-- id: agent-default-model
-  config:
-    provider: deepseek-official   # the route name is a fixed constant
-    model: coder                  # a 9router combo id
-```
-
-The provider route name `deepseek-official` is hardcoded in
-`@deepseek-ai/dsh-llm-deepseek-api-key`; only the model id changes.
-
-**The `[DONE]` sentinel is not a constraint here.** 9router's translated
-`/v1/messages` streams close on `event: message_stop` without a
-`data: [DONE]` sentinel — a known gateway bug worth a rebuild. It does not
-affect dsh on the pinned release: the `@deepseek-ai/dsh-llm-deepseek` parser
-terminates on `message_stop` and throws
-`STREAM_CLOSED` only when that event is missing — the string
-`without [DONE]` appears nowhere in the installed dsh. Verified end to end
-2026-10-23: a tool-calling turn against the gateway completes on both the
-`coder` and `advisor` combos. Do not switch adapters over the sentinel.
-
-The model ids mirror the combos already used by omp (`coder`,
-`personal-chat`, `advisor`), and the adapter passes unlisted ids through
-unchanged, so a catalog entry is only needed for GUI selection.
-
-
-The shipped default needs no patch at all: `llm-deepseek` points at DeepSeek's
-official API using `DEEPSEEK_API_KEY` (exported from `~/.zshenv.local`).
-
-**Per-subagent model choice** is separate from provider plumbing: the delegation
-tool's `modelSelectionSettings: true` lets the orchestrator pick a model per
-subagent (see the swarm section).
-
-`@deepseek-ai/dsh-llm-pi-ai` ships in `dsh-base` as row id `llm-pi-ai` and
-mounts **dormant** — zero routes until a `providers` map supplies them. It is
-the right adapter when several providers must be served at once, or when a
-gateway speaks chat-completions only. For a single OpenAI-compatible gateway
-such as 9router, `llm-deepseek` is the smaller change and needs no
-`providers` map.
-
-### Multi-Profile
-
-dsh has native multi-profile support — the profile is a real unit, and its
-*plugins* are per-profile:
-
-```bash
-dsh <name>                              # shorthand for: dsh --profile <name>
-dsh plugin --profile <name> add <pkg>   # initializes the profile if missing
-dsh --profile <name> --dump-config      # inspect the composed tree
-```
-
-This repo uses two: **`web`** (browser UI, the swarm + kanban surfaces) and
-**`headless`** (one-shot CLI — `dsh --profile headless "run the tests"` — the
-surface for scripted and remote work). There is no `cli` profile; the shipped
-templates are `web`, `headless`, `sdk`, `sdk-minimal`, `acp`. To derive a custom
-one:
-
-```bash
-dsh --profile mine --from-default-profile web
-```
-
-Profiles live at `$DSH_HOME/profiles/<name>/` and are pnpm projects holding
-`node_modules/`. Their **config** is versioned as a seed and copied in by
-`dsh/install.sh --profiles`; their `node_modules/` and lockfiles stay
-machine-local. Reproduce the plugins themselves on a new machine with
-`dsh plugin --profile <name> add ...`.
-
-**A profile is not an instance.** The profile is chosen at boot and cannot be
-switched in the Web UI; reaching a *different* workspace means running a
-*second* instance with its own `DSH_HOME`, port and unit:
-
-| Instance | `DSH_HOME` | profile | port | unit | in this repo |
-|----------|-----------|---------|------|------|--------------|
-| main | `~/.dsh` | `web` | 3080 | `dsh-web.service` | ✅ seeded |
-| superagent (personal) | `~/.dsh-superagent-personal` | `superagent-personal` | 3091 | `dsh-superagent-personal.service` | ✅ seeded |
-| PROFILL | `~/.dsh-profill` | `profill` | 3082 | `dsh-profill.service` | ❌ other agent |
-| superagent (PROFILL) | `~/.dsh-superagent-profill` | `superagent-profill` | 3090 | `dsh-superagent-profill.service` | ❌ other agent |
-
-Only the first two are synced. The PROFILL pair belongs to the PROFILL agent's
-own profile (`~/.dsh-profill`) and must not be touched from here.
-
-**The PROFILL instance keeps full plugin parity with `web`** (2026-11-05): same
-bundles in the same order, same rows, same `patchReload: live`. Its working copy
-is `~/.dsh-profill/profiles/profill/`, and an **untracked** mirror sits at
-`dsh/.dsh/profiles/profill/` for convenience — git ignores it, so it is never
-shipped and its absolute workspace paths are harmless to anyone else. Only four rows differ on purpose, each
-marked `[PROFILL]` in that patch file: the model catalog (no `personal-chat`),
-`sandbox-policy.workspaceRoot` (the PROFILL tree), `xmanrui-dsh-im.workspace`,
-and the explicit `approval`/`permission` rows. Parity is checkable:
-
-```bash
-dsh --profile web --dump-config > /tmp/web.yml
-DSH_HOME=~/.dsh-profill dsh --profile profill --dump-config > /tmp/profill.yml
-diff <(grep -E '^- id:' /tmp/web.yml | sort -u) <(grep -E '^- id:' /tmp/profill.yml | sort -u)
-```
-
-No output means identical row sets. Keep both patch files in step: a row added
-to `web` belongs in `profill` too, and vice versa.
-
-Because the two instances use different `DSH_HOME`s, the *home-level* patch
-(`dsh/.dsh/cordis.patch.yml`) reaches only `~/.dsh`. Anything in it that must
-hold for PROFILL — the GenOffice MCP row, the two telemetry opt-outs — is
-restated in the profill profile patch, and secrets it needs (`HEVY_API_KEY`)
-live in its own `~/.config/dsh/env-profill`.
-
-The `web` seed was re-captured from live on 2026-11-11, so it now matches the
-running profile (same 29 dependencies, same bundle order, same rows). Re-seed
-with `./dsh/install.sh --capture` after changing settings in the UI, then
-regenerate `dsh/plugins.txt` — the comment block at its top has the one-liner.
-
-### Telemetry: Three Egresses, Two Levers
-
-dsh has **three independent outbound paths**, and they are not switched the same
-way. Getting this wrong means believing you opted out when you did not.
-
-| Egress | Payload | How to turn it off |
-|--------|---------|--------------------|
-| `session-log-deepseek` | `dsh_session_log` — unaccepted message/tool log suffixes, up to 8 MiB per request. **Carries message text.** | `enabled: false` in the home patch |
-| `plugin-package-inventory-deepseek` | `dsh_plugin_packages` — active plugin/package inventory | `enabled: false` in the home patch |
-| `session-telemetry-otel` | Releases a session-log prefix to OTLP, but **only after explicit user feedback** — `mode` defaults to `FEEDBACK_ONLY` and the bundle notes "ordinary activity never triggers capture" | **env var only** |
-
-The first two default to `enabled: true` in `0.2.3-alpha.2` — verified in the
-packages' own declarations (`session-log-deepseek` declares
-`enabled: z.boolean().default(true)`; the inventory declares
-`enabled: z.boolean().default(true)` too). Both are config-controllable and are
-switched off in `dsh/.dsh/cordis.patch.yml`. **`session-log-deepseek` is the
-one that matters**: it rides every DeepSeek request, so it is the continuous
-path and the one carrying message text.
-
-The OTel row is **not** config-controllable. dsh composes its tree in code and
-its own notes say the launchers patch the row disabled precisely because
-*"config cannot disable a row"* — so `enabled: false` for it silently does
-nothing. The lever is the environment:
-
-```bash
-export DSH_TELEMETRY_DISABLED=1   # any non-empty value, incl. '0'/'false'
-```
-
-Set in `zsh/.zshenv` (not `.local`, since it is not a secret) so the posture
-follows the machine. `DSH_TELEMETRY_MODE=DISABLED` also works; `FULL` is
-rejected.
-
-Both levers are asserted in the dsh *Validation* section below, and the
-patch-side half runs in CI via `scripts/validate.sh`.
-
-A fourth path has **no switch at all**: every model and Files call carries
-shared attribution, and model requests carry a stable anonymous user id
-(`$DSH_HOME/.anonymous-user-id`; deleting that file resets the identity). It
-rides the request to whichever endpoint serves it — DeepSeek's API or 9router —
-so routing does not avoid it. Treat the opt-outs as covering content, not all
-metadata.
-
-**Scoping differs per egress, and this matters.** The two request-extension
-contributions (`session-log-deepseek`, `plugin-package-inventory-deepseek`)
-attach to *official DeepSeek* requests only. OTel is **not** scoped that way:
-it exports "for all users and providers, including `deepseek-official`", so
-routing dsh through 9router would not narrow it. None of them change what the
-model sees — only what leaves the machine.
-
-### Remote Access
-
-The web profile binds loopback (`127.0.0.1:3080`) and dsh intentionally rejects
-`--host 0.0.0.0`, because the agent has a shell. Remote access is therefore a
-plugin decision, and the safe shape is identity-based rather than a public bind:
-
-```bash
-dsh plugin --profile web add github:TiantianFlow/dsh-tailscale-gateway
-```
-
-`dsh-tailscale-gateway` allowlists users from the `Tailscale-User-Login` header
-that Tailscale Serve injects and keeps the upstream on loopback — no public
-port. Alternatives seen in the catalog (`dsh-pocket`, `dsh-web-remote`) expose a
-LAN or Cloudflare tunnel with token auth; prefer Tailscale where possible. A
-plain SSH port-forward to loopback is the zero-plugin option.
-
-### Web UI Access
-
-This machine uses neither plugin. nginx terminates TLS and proxies to
-`127.0.0.1:3080`. The tracked vhost carries only what is the same on every
-host — the public listener and its redirect — and everything host-specific
-(a tailnet address, a MagicDNS name, a second port) lives in a machine-local
-snippet the vhost globs in:
-
-```nginx
-include /etc/nginx/snippets/dsh-tailnet-*.conf;
-```
-
-`dsh/etc/nginx/snippets/dsh-tailnet.conf.example` is the tracked template for
-that file. The glob matches nothing on a host with no extra listener, so a plain
-machine needs no edit. **Never** put an address or a machine name in the tracked
-vhost: it resolves on exactly one box, and this repo is public.
-
-| Listener | Reached by | Auth |
-|----------|-----------|------|
-| public `:443` (tracked) | the DNS name, or the IP literal | HTTP Basic (`/etc/nginx/.htpasswd-public`, credential in `~/.dsh-web-pass`, 0600) |
-| tailnet `:443` (local snippet) | the DNS name | none — tailnet membership is the boundary |
-| tailnet `:8444` (local snippet) | `https://<magicdns-name>:8444` | none — tailnet bind, cookie injected |
-
-On a host that points the name's A record at its tailnet address, **every**
-client that has ever used this vhost is a tailnet device, so the name must
-resolve to the tailnet listener, which has no `auth_basic`. Pointing the name at
-the public address instead (as it was once) sent all of them through the Basic
-prompt — the "login page" this vhost must not have. Off-tailnet clients cannot
-route `100.x`, so nothing is exposed by that arrangement.
-
-`auth_basic` stays on the public listener because nginx injects the
-browser-session cookie unconditionally, so that block is the one an
-off-tailnet client can touch. Do **not** try to relax it with
-`satisfy any; allow 100.64.0.0/10;`. That was tried and removed: with
-`AdvertiseRoutes` null and `RouteAll` false, nothing routes the public IP into
-the tailnet, so a peer dialing the public address arrives on eth0 with its own
-public source address and the allow-list never matches.
-
-The MagicDNS listener is the short, passwordless URL and exists because
-`tailscale serve` **cannot** front dsh: dsh answers `401` to every request
-without its authority-bound cookie and `403` to every `/api` request whose Host
-is not in `trustedHosts`, and Tailscale's proxy injects neither (measured
-through it: html `401`, api `403`). It reuses the tailscale cert in
-`/etc/nginx/ssl/<host>.ts.{crt,key}`, kept current by a local cert-refresh
-timer. Two details are load-bearing:
-
-- the port must be `:8444`, not `:443`: MagicDNS `:443` already selects the
-  `nine-router-tailscale` vhost, and nginx matches on listen address+port first;
-- the block forwards `$http_host` (port included) and dsh is started with
-  `--trusted-host <magicdns-name>:8444`, because the fence compares
-  `new URL(Origin).host` verbatim against the request Host. `$host` strips the
-  port and every `POST /api` from that origin then answers `403`.
-
-The authority list is machine-local in both directions, so the listener dsh
-trusts and the cookie the refresh script mints cannot drift apart:
-
-| File | Supplies |
-|------|----------|
-| `~/.config/dsh/web.env` | `DSH_WEB_EXTRA_ARGS` (extra `--trusted-host` pairs) and `DSH_WEB_AUTHORITIES` (extra cookie snippets) |
-| `dsh/.config/dsh/web.env.example` | the tracked template; the real file is gitignored |
-
-Both units load that file with `EnvironmentFile=-`, so it is optional: with no
-file the public hostname is still trusted and still gets its snippet, and only
-the extra listener 403s.
-
-### SSH to this host
+## SSH to this host
 
 `ssh <user>@<magicdns-name>` (or `@<short-hostname>`, or either IP) works
 with **password auth against sshd on port 22**. The password is in
@@ -1015,12 +471,11 @@ with **password auth against sshd on port 22**. The password is in
 
 **This password is root-equivalent.** That user is in `sudo` *and* `docker`,
 and docker-group membership alone grants root. `sshd` listens on `0.0.0.0:22`
-with password auth on, the box takes ~1300 failed root logins per hour from
-dozens of IPs, and there is no fail2ban. So the 24-character password is the
-only barrier between the open internet and root on this host. Do not commit
-that file, do not paste it into a transcript, and consider
+with password auth on, and there is no fail2ban, so the 24-character password
+is the only barrier between the open internet and root on this host. Do not
+commit that file, do not paste it into a transcript, and consider
 `PermitRootLogin prohibit-password` plus restricting `:22` to `tailscale0` —
-both were deliberately left alone here because they were outside the request.
+both were deliberately left alone because they were outside the request.
 
 Two things matter for keeping it working:
 
@@ -1038,155 +493,9 @@ not a `tailscaled` flag, and doing so makes the unit fail to start.
 **Known follow-up:** `sum` (a tailnet peer) authenticated *only* via Tailscale
 SSH — two sessions, zero `Accepted` lines in `journalctl -u ssh` — and has no
 stored password for that user, so it is broken until its pubkey is appended to
-`~/.ssh/authorized_keys`. It was offline (last seen 4h, ping 100% loss) and its
-netmap entry carries `sshHostKeys: []`, so the key cannot be recovered from this
-box; do it when it is next online. `iphone183` is unaffected — it never used
-either path (zero sessions in both logs).
-
-The vhost lives in `dsh/etc/nginx/sites-available/dsh.workofekajaya.com` as a
-tracked copy — `/etc/nginx` is root-owned, so it is installed by hand, not
-stowed. Re-install it after editing; a `--capture` run does not touch it.
-
-dsh still requires its own signed browser-session cookie, which would otherwise
-mean opening a fresh `?token=` URL after every restart. Two pieces remove that:
-
-| Piece | What it does |
-|-------|--------------|
-| `dsh/bin/dsh-web-cookie-refresh` | Re-mints one cookie per served authority and installs each as its own snippet — `/etc/nginx/snippets/dsh-web-cookie.conf` for the public hostname, plus one per entry in `DSH_WEB_AUTHORITIES` — which the vhosts `include` as a `proxy_set_header Cookie`. Separate files are required: the cookie *name* hashes the authority, so one shared snippet would silently break whichever authority minted last. |
-| `dsh-web-cookie.timer` | Runs the script `OnBootSec=2min` and daily, well inside the cookie's own 25-day window. |
-
-The signing secret is durable (the `client-connection/browser-session` record in
-`~/.dsh/.credentials.yaml`); only the issue/expiry window ages out, which is why
-a re-mint is enough. The script needs root only to write the snippet and reload
-nginx (`sudo -n` for a user run), and it reads no secret from the repo.
-
-#### Installing the vhost (order matters)
-
-The vhosts `include` `/etc/nginx/snippets/dsh-web-cookie{,-tailnet}.conf`, so
-`nginx -t` fails with `open() .../dsh-web-cookie.conf failed (2: No such file or
-directory)` until the refresh script has written them. Run the script **before**
-validating the new vhost:
-
-```bash
-cd ~/dotfiles && ./sync-dotfiles.sh --sync-only
-
-# 1. sudoers first: the script's next run needs `sudo -n` to succeed.
-#    Write the rule ON THE HOST with visudo — it is deliberately NOT tracked
-#    in this repo (see the note under "Verify" below), so there is nothing to
-#    copy out of the tree here.
-sudo visudo -f /etc/sudoers.d/dsh-web-cookie
-
-# 2. mint the snippets (also does its own nginx -t + reload).
-sudo mkdir -p /etc/nginx/snippets
-~/bin/dsh-web-cookie-refresh
-
-# 3. install the vhost, now that the includes resolve. On a host with a tailnet
-#    listener, write the machine-local snippet FIRST from the tracked template
-#    (dsh/etc/nginx/snippets/dsh-tailnet.conf.example) and fill in its
-#    placeholders. The vhost globs /etc/nginx/snippets/dsh-tailnet-*.conf.
-sudo cp dsh/etc/nginx/sites-available/dsh.workofekajaya.com /etc/nginx/sites-available/
-sudo ln -sf /etc/nginx/sites-available/dsh.workofekajaya.com /etc/nginx/sites-enabled/
-sudo nginx -t && sudo systemctl reload nginx
-
-# 4. the units, and the cookie timer that keeps the snippets fresh.
-systemctl --user daemon-reload
-systemctl --user enable --now dsh-web-cookie.timer
-systemctl --user restart dsh-web
-```
-
-**Order matters on a tailnet-named host.** The tracked vhost carries
-`listen 443 ssl` on `0.0.0.0`, so the name still answers when the snippet is
-missing — it is answered by the *public* block, which keeps `auth_basic`. The
-regression is a Basic-auth prompt on the passwordless URL, not a dead listener;
-`nginx -t` passes either way, because a glob matching nothing is legal. Write
-`dsh/etc/nginx/snippets/dsh-tailnet.conf.example` first, then install the vhost.
-The 9router vhosts are host-side config and are not tracked here.
-
-`dsh-web-cookie.service` runs `~/bin/dsh-web-cookie-refresh` — the stow link into
-this repo — so there is no copy to place under `/usr/local/bin`. A copy there
-would drift from the tracked script.
-
-**Verify the sudoers rule took**, because a missing one fails silently inside the
-user timer (`sudo -n` errors instead of prompting, `set -e` exits, systemd
-records a failed unit, and the URL falls back to `?token=` when the 25-day cookie
-expires):
-
-```bash
-sudo -n nginx -t && echo "passwordless nginx OK"
-sudo -n /usr/bin/install --version >/dev/null && echo "passwordless install OK"
-systemctl --user list-timers dsh-web-cookie.timer
-```
-
-The rule grants only `/usr/bin/install`, `/usr/sbin/nginx -t` and
-`/usr/sbin/nginx -s reload`. That user is already in `sudo` and `docker` (docker
-group membership alone is root-equivalent), so the alias widens nothing; confirm
-the binary paths match the host (`command -v install nginx`) before relying on
-it — Debian and Arch put them where the alias expects, others may differ.
-
-**Consequence to keep in mind:** on the tailnet every device still gets full
-operator access with no prompt, and the public block is protected by that single
-Basic credential. Rotate it with
-`sudo htpasswd /etc/nginx/.htpasswd-public <user>`, or narrow with
-`allow`/`deny` / Tailscale ACLs.
-
-### Installing and Pinning
-
-`dsh` is pinned in `bootstrap.sh`'s mise block via the npm backend:
-
-```bash
-mise use -g npm:@deepseek-ai/dsh@0.2.3-alpha.2   # DSH_VERSION overrides the pin
-```
-
-It is pinned rather than `@latest` on purpose: dsh is a developer preview that
-ships compatibility-breaking changes, so bump `DSH_VERSION` deliberately.
-
-**Upgrading in place, and the PATH trap.** `mise use -g` installs a *second*
-version beside the old one, and the shims directory is what makes the new pin
-win:
-
-```bash
-mise use -g npm:@deepseek-ai/dsh@<ver>
-mise reshim                      # required: the shim must exist for the new version
-hash -r                          # or open a new shell
-dsh --version                    # must print <ver>
-```
-
-A process that started before the flip keeps running the *old* install — the
-launcher bakes its own `lib/node_modules` path into every plugin it resolves —
-so both instance units must be restarted after the flip, not just the one whose
-UI looked wrong. Each `service` unit therefore needs `--trusted-host` (below)
-and a restart, and every profile's `node_modules` should be reinstalled so its
-plugins match the new bundle versions.
-
-**Rollback kits expire.** Each upgrade leaves `~/.dsh-upgrade-backup/<label>-
-YYYYMMDD-HHMMSS/` (mise pin, profile manifests and lockfiles). `dsh-backup-prune`
-deletes them 7 days after the stamp in the name, run daily by
-`dsh-backup-prune.timer`; the stamp — not the mtime — is the expiry date, so a
-restore cannot reset it, and an entry without a stamp is only reported. Check
-what would go with `~/bin/dsh-backup-prune --dry-run`, and set the window per run
-with `DSH_BACKUP_RETENTION_DAYS=<n> ~/bin/dsh-backup-prune` for a longer one.
-
-Plugins are machine-local (see Multi-Profile), so the package set is reproduced
-with `dsh plugin --profile <name> add`, not by this repo.
-
-### Validation
-
-`scripts/validate.sh` (and therefore CI) already covers the patch, so a local
-run is the first check:
-
-```bash
-./scripts/validate.sh    # or: make validate
-```
-
-That asserts the patch parses, that its root is a list of rows, **and** that
-both telemetry opt-out rows are still present with `enabled: false` — dropping
-one silently re-enables an upload, so it is a hard failure rather than a note.
-
-The OTel lever is env-only and cannot be asserted from the patch:
-
-```bash
-grep -q '^export DSH_TELEMETRY_DISABLED=' zsh/.zshenv && echo "otel opt-out OK"
-```
+`~/.ssh/authorized_keys`. Its netmap entry carries `sshHostKeys: []`, so the
+key cannot be recovered from this box; do it when it is next online.
+`iphone183` is unaffected — it never used either path.
 
 ## Jev (gateway + jev-mcp)
 

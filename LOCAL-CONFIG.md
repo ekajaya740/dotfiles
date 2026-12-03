@@ -17,10 +17,9 @@ file to read, nothing to create.
 
 | What | Where on a running host | Why not tracked |
 |---|---|---|
-| Harness credentials | `~/.omp/agent/agent.db`, `~/.dsh/.credentials.yaml`, `~/.claude/.credentials.json`, `~/.pi/agent/auth.json` | Secrets; apps rewrite them |
-| Harness state | `~/.omp/agent/{sessions,memories,logs}/`, `~/.dsh/{logs,sessions,state,storages}/`, `~/.dsh/profiles/*/node_modules/`, `~/.pi/agent/{sessions,npm}/` | Machine-local, large, churns |
+| Harness credentials | `~/.omp/agent/agent.db`, `~/.claude/.credentials.json`, `~/.pi/agent/auth.json` | Secrets; apps rewrite them |
+| Harness state | `~/.omp/agent/{sessions,memories,logs}/`, `~/.pi/agent/{sessions,npm}/` | Machine-local, large, churns |
 | Shell secrets | `~/.zshenv.local` (e.g. `NINEROUTER_API_KEY`, `DEEPSEEK_API_KEY`) | Credentials; gitignored |
-| dsh service env | `~/.config/dsh/env`, `~/.config/dsh/web.env` | Keys and per-host authority lists |
 | 9router gateway | its own host: install dir, nginx vhosts, firewall unit, settings blob | External service, not part of these dotfiles |
 | Stow destinations the skills CLI writes | `~/.config/opencode/skills/` | Links into another repo |
 | Claude Code settings | `~/.claude/settings.json`, `~/.claude.json` | Rewritten by the CLI; deployed by `claude/install.sh` |
