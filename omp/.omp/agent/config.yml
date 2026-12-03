@@ -25,8 +25,7 @@ retry:
   networkOnly: true
   maxRetries: 3
   baseDelayMs: 2000
-  fallbackChains:
-    {}
+  fallbackChains: {}
 async:
   enabled: false
 skills:
@@ -47,7 +46,7 @@ skills:
     - kanban-operations
     - loopx*
     - jev-*
-setupVersion: 2
+setupVersion: 3
 cycleOrder:
   - default
   - smol
@@ -59,3 +58,5 @@ composer:
   shape: box
 advisor:
   enabled: true
+update:
+  auto: true
