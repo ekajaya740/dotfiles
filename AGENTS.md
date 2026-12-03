@@ -98,20 +98,26 @@ It runs, fail-closed:
 4. **Harness invariants** — the settings that make the cheap path cheap, asserted
    by value rather than by shape: omp's seven `skills.enable*` flags all
    `false`, `modelRoles.smol`/`tiny` on the `smol` combo,
-   `compaction.thresholdPercent <= 70`, and the three combos the roles ride
+   `compaction.thresholdPercent <= 70`, every provider in `models.yml` carrying
+   a positive `contextWindow` and a complete four-key `cost` block
+   (`input`/`output`/`cacheRead`/`cacheWrite`), the three combos the roles ride
    (`coder`, `smol`, `advisor`) pinned at `contextWindow: 400000` with
-   `contextWindowAuthoritative: true`. Each of these has been off-by-default at
-   least once and each fails silently, so a regression has to break the build
-   rather than quietly re-add tokens to every request. The pin exists because
-   the gateway advertises `200000` for those ids while the backends behind them
-   keep serving past it — measured: `coder` and `advisor` accepted a
-   379,072-token prompt and rejected one near 390k, `smol` accepted 398,185.
-   Without the flag omp clamps back to the advertised number and spends that
-   headroom on compaction. `400000` overshoots the `coder` wall on purpose: it
-   is a ceiling for the compaction tier, and `thresholdPercent: 70` stops a turn
-   at 280k, so nothing ever reaches a size the combo refuses. The 9router
-   gateway's own settings are **not** validated here: that config lives outside
-   this repo.
+   `contextWindowAuthoritative: true`, and — in `opencode.json` — no model whose
+   `limit.input + limit.output` exceeds `limit.context`. Each of these has been
+   off-by-default or off-by-arithmetic at least once and each fails silently, so
+   a regression has to break the build rather than quietly re-add tokens to
+   every request. The pin exists because the gateway advertises `200000` for
+   those ids while the backends behind them keep serving past it — measured:
+   `coder` and `advisor` accepted a 379,072-token prompt and rejected one near
+   390k, `smol` accepted 398,185. Without the flag omp clamps back to the
+   advertised number and spends that headroom on compaction. `400000` overshoots
+   the `coder` wall on purpose: it is a ceiling for the compaction tier, and
+   `thresholdPercent: 70` stops a turn at 280k, so nothing ever reaches a size
+   the combo refuses. The window/cost rule walks **every** provider, not just
+   `9router`, because a provider added later with no `cost` is priced at `$0`
+   and one with no window compacts on a fiction — both invisible while the check
+   was 9router-only. The 9router gateway's own settings are **not** validated
+   here: that config lives outside this repo.
 5. **`stow --simulate`** of every stowed package into a scratch target — proves
    every tracked file still maps to a real destination, without touching `$HOME`.
 6. **`release_dotfiles.py --check`**, which also validates `CHANGELOG.md`.
@@ -331,8 +337,8 @@ Two more providers are declared beside it, **neither of which is a default**:
 (`https://api.orcarouter.ai/v1`, OpenAI-compatible, key from
 `ORCAROUTER_API_KEY`). OrcaRouter carries Claude, GPT-5.6, Gemini, Grok and
 DeepSeek entries, each declared with a real `cost` block and a positive
-`contextWindow` - the same rule `validate.sh` enforces for 9router, because omp
-compacts on a fictional ceiling otherwise.
+`contextWindow` - the same rule `validate.sh` enforces for **every** provider
+(not just 9router), because omp compacts on a fictional ceiling otherwise.
 
 **Exception: `dsh` is not on 9router by default.** It ships pointing at
 DeepSeek's official API with `DEEPSEEK_API_KEY`, per the "direct key first"

@@ -8,17 +8,31 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.13] - 2026-12-03
+
+### Fixed
+
+- **The invariant docs described the old, narrower check.** `AGENTS.md` listed
+  the harness invariants without the per-provider window/cost rule and without
+  the OpenCode `limit.input + limit.output <= limit.context` arithmetic, and
+  claimed the cost/window rule was "for 9router" only. Both now match
+  `scripts/validate.sh`. The 1.12.12 note also said six over-budget model
+  entries; it was five (`grok-4.6` and `deepseek-v4-pro` on orcarouter, plus
+  `glm-5.3-flash`, `qwen-3.8-flash`, `kimi-k3`) - Sonnet, Opus, GPT-5.6 and
+  Gemini only had their inputs widened, never overflowed.
+
 ## [1.12.12] - 2026-12-03
 
 ### Fixed
 
 - **OpenCode model budgets were impossible splits.** `limit.input + limit.output`
-  exceeded `limit.context` on six entries, including orcarouter's `grok-4.6`
-  (input 400000 + output 500000 against a 500000 context) and the pre-existing
+  exceeded `limit.context` on five entries: orcarouter's `grok-4.6` (input
+  400000 + output 500000 against a 500000 context) and `deepseek-v4-pro`
+  (800000 + 384000 against 1000000), plus the pre-existing
   `9router/ollama-cloud/glm-5.3-flash`, `shiteru/qwen-3.8-flash` and
   `shiteru/kimi-k3`. OpenCode derives the usable prompt budget from
   `limit.input`, so each over-admitted. Every input is now `context - output`,
-  and `grok-4.6`'s published output-equals-context split is halved.
+  and `grok-4.6`'s published output-equals-context split is halved first.
 - **`scripts/validate.sh` now covers every provider, not just 9router.** The
   window/cost invariant walked `providers.9router.models` only, so the newer
   `orcarouter` and `shiteru` blocks could ship an entry with no `cost` (priced at
