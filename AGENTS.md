@@ -75,8 +75,7 @@ alters what this repo *contains* must update the docs that describe it:
 | `modelRoles` in `omp/.omp/agent/config.yml` | the model table in the OMP section |
 | Config file path or filename | every section and layout listing that names it |
 | New harness / tool / section | a `##` section in `AGENTS.md` and a line in `README.md` |
-| A check added to `scripts/validate.sh` | the [Validation Checklist](#validation-checklist) here, and the CI section below |
-| A path added to or removed from `LOCAL-CONFIG.md` | that file (no other doc tracks it) |
+| A path added to or removed from `LOCAL-CONFIG.md` | that file only; `docs/local-config.md` explains the rule, not the list |
 
 Never leave a doc describing a package, role, or path that no longer exists —
 stale docs are worse than none, because agents act on them.

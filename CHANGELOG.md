@@ -8,6 +8,17 @@ section's notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.3] - 2026-12-03
+
+### Changed
+
+- **`docs/local-config.md` no longer duplicates the inventory.** `LOCAL-CONFIG.md`
+  is the only list of paths; the docs page keeps the reasoning and links to it,
+  so a promotion touches one table. It also corrects how the `--no-folding` rule
+  is enforced: `scripts/validate.sh` only passes the flag through to
+  `stow --simulate`, where a folded package still simulates clean — the real
+  check is `bootstrap.sh`'s fold-hazard warning.
+
 ## [1.12.2] - 2026-12-03
 
 ### Changed

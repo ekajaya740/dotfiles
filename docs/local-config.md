@@ -24,23 +24,25 @@ behind it; read this one to decide *whether* something belongs outside.
 Anything outside those three is a candidate for tracking, and its absence is
 usually a bug rather than a design decision.
 
-## How each surface handles it
+## How a surface splits in two
 
-| Surface | Tracked | Stays out |
-|---|---|---|
-| omp | `config.yml`, `models.yml`, `mcp.json` | `agent.db` (credentials), `sessions/`, `memories/`, `logs/` |
-| pi | `mcp.json` | `auth.json`, `sessions/`, `npm/` (plugins) |
-| dsh | home patch, units, profile seeds, `local-plugins/` | `.credentials.yaml`, `logs/`, `sessions/`, `state/`, `storages/`, `profiles/*/node_modules/`, `profiles/*/pnpm-lock.yaml` |
-| opencode | config JSONs | `skills/` (written by the skills CLI; links point into another repo) |
-| Claude Code | `settings.json` and `mcp.json.template` as *templates* | `~/.claude/settings.json` and `~/.claude.json` themselves (the CLI rewrites them; `claude/install.sh` merges) |
-| shell | `.zshenv`, `.zprofile`, `.zshrc`, `.p10k.zsh` | `.zshenv.local` (keys) |
-| 9router gateway | nothing — it is an external service | its whole config: install tree, nginx vhosts, firewall unit, settings blob |
+Every harness here splits the same way: the *declarative* files are tracked
+(omp's `config.yml`/`models.yml`/`mcp.json`, pi's `mcp.json`, dsh's home patch
+and units, the shell's rc files) and the *runtime* files are not (credentials,
+sessions, logs, plugin trees, `node_modules`). The exact paths are in
+[`../LOCAL-CONFIG.md`](../LOCAL-CONFIG.md); that file is the inventory, and this
+page does not restate it.
 
-The gateway is the clearest case of *outside entirely*. The repo reaches it by
-URL only (`models.yml` points at `https://ai.workofekajaya.com/v1`); no copy of
-its listener config, service units, or settings snapshot is tracked, and none
-should be — those apply to exactly one machine and a public repo is the wrong
-place for them.
+Two cases need more than a list entry:
+
+- **Claude Code** tracks *templates*, not the live files. The CLI rewrites
+  `~/.claude/settings.json` and `~/.claude.json` in place, so `claude/install.sh`
+  merges the tracked copies into them instead of linking.
+- **The 9router gateway** is outside entirely, not just untracked. The repo
+  reaches it by URL only (`models.yml` points at
+  `https://ai.workofekajaya.com/v1`); no copy of its listener config, service
+  units, or settings snapshot is tracked, because those apply to exactly one
+  machine and a public repo is the wrong place for them.
 
 ## Why directories need `--no-folding`
 
@@ -48,8 +50,11 @@ place for them.
 directory belongs to the package. For `omp`, `pi` and `dsh` that is fatal: the
 destination (`~/.omp/agent`, `~/.pi/agent`, `~/.dsh`) also holds app state, so a
 folded directory means the app writes its database into the repo. Those
-packages are listed in `STOW_NO_FOLDING` in `scripts/packages.sh`, and the
-validator asserts the flag is applied.
+packages are listed in `STOW_NO_FOLDING` in `scripts/packages.sh`. The validator
+reads that list to pass `--no-folding` to `stow --simulate`, but a simulation of
+a folded package still succeeds — folding is legal. The actual guard is
+`bootstrap.sh`'s fold-hazard check, which warns when `~/.omp`, `~/.dsh` or
+`~/.pi` is a symlink.
 
 ## Promotion checklist
 
