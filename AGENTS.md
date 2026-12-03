@@ -104,9 +104,14 @@ It runs, fail-closed:
    least once and each fails silently, so a regression has to break the build
    rather than quietly re-add tokens to every request. The pin exists because
    the gateway advertises `200000` for those ids while the backends behind them
-   serve well past 380k; without the flag omp clamps back to the advertised
-   number and spends that headroom on compaction. The 9router gateway's own
-   settings are **not** validated here: that config lives outside this repo.
+   keep serving past it — measured: `coder` and `advisor` accepted a
+   379,072-token prompt and rejected one near 390k, `smol` accepted 398,185.
+   Without the flag omp clamps back to the advertised number and spends that
+   headroom on compaction. `400000` overshoots the `coder` wall on purpose: it
+   is a ceiling for the compaction tier, and `thresholdPercent: 70` stops a turn
+   at 280k, so nothing ever reaches a size the combo refuses. The 9router
+   gateway's own settings are **not** validated here: that config lives outside
+   this repo.
 5. **`stow --simulate`** of every stowed package into a scratch target — proves
    every tracked file still maps to a real destination, without touching `$HOME`.
 6. **`release_dotfiles.py --check`**, which also validates `CHANGELOG.md`.

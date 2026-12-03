@@ -211,7 +211,8 @@ else:
 # omp models.yml: every 9router entry needs a real window and a cost block, or
 # omp cannot reason about price and compacts on a fictional ceiling. The three
 # combos the roles ride are pinned at 400000 with the authoritative flag: the
-# gateway advertises 200000 while the backends serve past 380k.
+# gateway advertises 200000, but coder/advisor accepted 379072 prompt tokens and
+# smol accepted 398185, so the advertised number is a floor, not the ceiling.
 try:
     models = yaml.safe_load(open('omp/.omp/agent/models.yml')) or {}
     entries = ((models.get('providers') or {}).get('9router') or {}).get('models') or []
