@@ -97,12 +97,16 @@ It runs, fail-closed:
 3. **YAML** parse of every tracked `*.yml` / `*.yaml` (workflows excluded).
 4. **Harness invariants** — the settings that make the cheap path cheap, asserted
    by value rather than by shape: omp's seven `skills.enable*` flags all
-   `false`, `modelRoles.smol`/`tiny` on the `smol` combo, and
-   `compaction.thresholdPercent <= 70`. Each of these has been off-by-default
-   at least once and each fails silently, so a regression has to break the
-   build rather than quietly re-add tokens to every request. The 9router
-   gateway's own settings are **not** validated here: that config lives
-   outside this repo.
+   `false`, `modelRoles.smol`/`tiny` on the `smol` combo,
+   `compaction.thresholdPercent <= 70`, and the three combos the roles ride
+   (`coder`, `smol`, `advisor`) pinned at `contextWindow: 400000` with
+   `contextWindowAuthoritative: true`. Each of these has been off-by-default at
+   least once and each fails silently, so a regression has to break the build
+   rather than quietly re-add tokens to every request. The pin exists because
+   the gateway advertises `200000` for those ids while the backends behind them
+   serve well past 380k; without the flag omp clamps back to the advertised
+   number and spends that headroom on compaction. The 9router gateway's own
+   settings are **not** validated here: that config lives outside this repo.
 5. **`stow --simulate`** of every stowed package into a scratch target — proves
    every tracked file still maps to a real destination, without touching `$HOME`.
 6. **`release_dotfiles.py --check`**, which also validates `CHANGELOG.md`.
@@ -242,6 +246,11 @@ guess.
 - When editing `bootstrap.sh` or `sync-dotfiles.sh`, keep them consistent: any
   package, `--no-folding` exception, or validation added to one belongs in both.
 - Test changes in headless mode when possible
+- **Do not probe models with paid traffic.** Verifying a context window, a
+  gateway route, or a model id by firing real requests spends the owner's
+  credit. One small request to confirm a route is the ceiling, not a sweep of
+  message sizes; when the value can be read instead (gateway `/v1/models`,
+  `omp models`, provider docs), read it. Anything larger is asked for first.
 
 ## Local config
 

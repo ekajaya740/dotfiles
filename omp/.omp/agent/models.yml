@@ -64,7 +64,8 @@ providers:
           output: 0.0
           cacheRead: 0.0
           cacheWrite: 0
-        contextWindow: 200000
+        contextWindow: 400000
+        contextWindowAuthoritative: true
         maxTokens: 32000
       - id: advisor
         name: Advisor (combo)
@@ -75,7 +76,8 @@ providers:
           output: 0.28
           cacheRead: 0.003
           cacheWrite: 0
-        contextWindow: 200000
+        contextWindow: 400000
+        contextWindowAuthoritative: true
         maxTokens: 32000
       - id: coder
         name: Coder (combo)
@@ -86,7 +88,8 @@ providers:
           output: 0.28
           cacheRead: 0.003
           cacheWrite: 0
-        contextWindow: 200000
+        contextWindow: 400000
+        contextWindowAuthoritative: true
         maxTokens: 32000
       - id: sfw-coder
         name: Safe Coder (combo)

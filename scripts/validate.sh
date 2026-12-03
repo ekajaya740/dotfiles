@@ -205,20 +205,29 @@ else:
     threshold = (cfg.get('compaction') or {}).get('thresholdPercent')
     if not isinstance(threshold, int) or threshold > 70:
         problems.append('omp compaction.thresholdPercent must be <= 70 '
-                        '(got %r) - models declare contextWindow 200000, so '
-                        'a higher percentage compacts far too late'
+                        '(got %r) - compaction then fires far too late'
                         % (threshold,))
 
 # omp models.yml: every 9router entry needs a real window and a cost block, or
-# omp cannot reason about price and compacts on a fictional ceiling.
+# omp cannot reason about price and compacts on a fictional ceiling. The three
+# combos the roles ride are pinned at 400000 with the authoritative flag: the
+# gateway advertises 200000 while the backends serve past 380k.
 try:
     models = yaml.safe_load(open('omp/.omp/agent/models.yml')) or {}
     entries = ((models.get('providers') or {}).get('9router') or {}).get('models') or []
-    bad_window = [m.get('id') for m in entries if m.get('contextWindow') != 200000]
+    bad_window = [m.get('id') for m in entries
+                  if not isinstance(m.get('contextWindow'), int) or m.get('contextWindow') <= 0]
     bad_cost = [m.get('id') for m in entries if not m.get('cost')]
+    by_id = {m.get('id'): m for m in entries}
+    bad_pinned = [mid for mid in ('coder', 'smol', 'advisor')
+                  if (by_id.get(mid) or {}).get('contextWindow') != 400000
+                  or (by_id.get(mid) or {}).get('contextWindowAuthoritative') is not True]
     if bad_window:
-        problems.append('models.yml 9router entries with contextWindow != 200000: %s'
+        problems.append('models.yml 9router entries without a positive contextWindow: %s'
                         % ', '.join(map(str, bad_window)))
+    if bad_pinned:
+        problems.append('models.yml 9router combos not pinned to 400000/authoritative: %s'
+                        % ', '.join(map(str, bad_pinned)))
     if bad_cost:
         problems.append('models.yml 9router entries without a cost block: %s'
                         % ', '.join(map(str, bad_cost)))

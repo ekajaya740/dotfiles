@@ -8,6 +8,29 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.8] - 2026-12-03
+
+### Changed
+
+- **omp gets a 400k window on the three combos its roles ride.** `coder`,
+  `smol` and `advisor` were declared at `contextWindow: 200000`, which is the
+  number the 9router gateway advertises for those ids — but the backends behind
+  them keep serving requests past 380k, and omp clamps sessions to the declared
+  window, so that headroom was being spent on compaction instead of context. The
+  three entries now carry `contextWindow: 400000` plus
+  `contextWindowAuthoritative: true`, which tells the catalog resolver to keep
+  the configured value instead of re-deriving it from gateway metadata. The
+  remaining 9router entries keep their advertised windows, and `validate.sh`
+  now asserts both the pin and the flag, so dropping either one turns the build
+  red.
+
+### Added
+
+- **A cost guardrail in `AGENTS.md`.** Probing a model with real requests spends
+  the owner's credit, so a context window, gateway route or model id is read
+  from metadata where possible and confirmed with at most one small request;
+  anything larger is asked for first.
+
 ## [1.12.7] - 2026-12-03
 
 ### Fixed
