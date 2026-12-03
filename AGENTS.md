@@ -235,6 +235,42 @@ guess.
   package, `--no-folding` exception, or validation added to one belongs in both.
 - Test changes in headless mode when possible
 
+## Local config pointers: `*.local`
+
+Not everything configurable here belongs in git. A service on one host, an
+app's own settings tree, a scratch copy being trialled — those are real config,
+and they should still be findable from this repo. The convention is a
+**root-level `*.local` symlink**:
+
+```
+~/dotfiles/<thing>.local  →  wherever that thing's config lives  (gitignored)
+```
+
+`/*.local` is in `.gitignore`, so the link never ships and nothing dangles for
+anyone else. Nothing reads these links either: stow does not see them, no
+script sources them. They exist so an agent or a human can start from this
+repo, find the live config for *this* machine, and know where a candidate
+would land if it were promoted into a tracked package. Create one with:
+
+```bash
+cd ~/dotfiles && ln -sfn "$HOME/<where-it-lives>" <thing>.local
+```
+
+There are no current pointers.
+
+A pointer is a **candidate**, not a mirror: point it at wherever that config
+should live on this machine (the install tree, a scratch dir, a checkout), and
+treat it as the staging area. When a piece of it stabilises enough to be
+portable (host-specific bits moved into a globbed snippet or a template,
+secrets referenced by env var), promote that piece into a tracked package. Never
+track the pointer itself, and never let a doc describe a pointer that no longer
+exists.
+
+The 9router gateway is **retired from this repo entirely** — not a package and
+not a pointer. Its vhosts, firewall unit, settings snapshot and
+export/enforcement scripts were host-side config for one box, so they are gone;
+the gateway itself is an external service that `models.yml` reaches by URL.
+
 ## Common Tasks
 
 ### Update OpenCode config
@@ -1268,42 +1304,6 @@ Rules:
 - Shortest working diff wins, but only once you understand the problem.
 - Mark intentional simplifications with a `ponytail:` comment.
 - Not lazy about: understanding the problem, input validation, error handling, security, accessibility.
-
-## Local config pointers: `*.local`
-
-Not everything configurable here belongs in git. A service on one host, an
-app's own settings tree, a scratch copy being trialled — those are real config,
-and they should still be findable from this repo. The convention is a
-**root-level `*.local` symlink**:
-
-```
-~/dotfiles/<thing>.local  →  wherever that thing's config lives  (gitignored)
-```
-
-`/*.local` is in `.gitignore`, so the link never ships and nothing dangles for
-anyone else. Nothing reads these links either: stow does not see them, no
-script sources them. They exist so an agent or a human can start from this
-repo, find the live config for *this* machine, and know where a candidate
-would land if it were promoted into a tracked package. Create one with:
-
-```bash
-cd ~/dotfiles && ln -sfn "$HOME/<where-it-lives>" <thing>.local
-```
-
-There are no current pointers.
-
-A pointer is a **candidate**, not a mirror: point it at wherever that config
-should live on this machine (the install tree, a scratch dir, a checkout), and
-treat it as the staging area. When a piece of it stabilises enough to be
-portable (host-specific bits moved into a globbed snippet or a template,
-secrets referenced by env var), promote that piece into a tracked package. Never
-track the pointer itself, and never let a doc describe a pointer that no longer
-exists.
-
-The 9router gateway is **retired from this repo entirely** — not a package and
-not a pointer. Its vhosts, firewall unit, settings snapshot and
-export/enforcement scripts were host-side config for one box, so they are gone;
-the gateway itself is an external service that `models.yml` reaches by URL.
 
 ## Machine-Specific Setup
 
