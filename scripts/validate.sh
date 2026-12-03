@@ -164,8 +164,8 @@ fi
 # already been found off-by-default at least once, and each one is silent when
 # wrong, and omp re-injecting a 66-skill catalog costs prefix tokens on every
 # single request. Shape checks do not catch any of that, so assert the values.
-# The 9router gateway settings are not checked here: that config lives outside
-# this repo now (behind the gitignored `9router.local` pointer).
+# The 9router gateway's own settings are not checked here: that config lives
+# outside this repo.
 note "Harness invariants"
 if python3 -c 'import yaml' 2>/dev/null; then
     if inv="$(python3 -c "

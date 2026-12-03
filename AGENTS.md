@@ -76,7 +76,7 @@ alters what this repo *contains* must update the docs that describe it:
 | Config file path or filename | every section and layout listing that names it |
 | New harness / tool / section | a `##` section in `AGENTS.md` and a line in `README.md` |
 | A check added to `scripts/validate.sh` | the [Validation Checklist](#validation-checklist) here, and the CI section below |
-| Pointer added or removed (`<thing>.local`) | the *Local config pointers* table and `README.md`'s not-stowed list |
+| Pointer added or removed (`<thing>.local`) | the *Local config pointers* section |
 
 Never leave a doc describing a package, role, or path that no longer exists —
 stale docs are worse than none, because agents act on them.
@@ -101,9 +101,8 @@ It runs, fail-closed:
    `compaction.thresholdPercent <= 70`. Each of these has been off-by-default
    at least once and each fails silently, so a regression has to break the
    build rather than quietly re-add tokens to every request. The 9router
-   gateway settings are **not** validated here: that config now lives outside
-   this repo, behind the gitignored `9router.local` pointer (see the OMP
-   section).
+   gateway's own settings are **not** validated here: that config lives
+   outside this repo.
 5. **`stow --simulate`** of every stowed package into a scratch target — proves
    every tracked file still maps to a real destination, without touching `$HOME`.
 6. **`release_dotfiles.py --check`**, which also validates `CHANGELOG.md`.
@@ -288,66 +287,7 @@ cd ~/dotfiles && stow <package>
 
 ### Model Configuration
 
-All AI model traffic goes through the **9router** gateway (`https://ai.workofekajaya.com/v1`, an OpenAI-compatible proxy). Models are declared in `omp/.omp/agent/models.yml` and referenced as `9router/<model-id>`.
-
-### Local config pointers: `*.local`
-
-Not everything configurable here belongs in git. A service on one host, an
-app's own settings tree, a scratch copy being trialled — those are real config,
-and they should still be findable from this repo. The convention is a
-**root-level `*.local` symlink**:
-
-```
-~/dotfiles/<thing>.local  →  wherever that thing's config lives  (gitignored)
-```
-
-`/*.local` is in `.gitignore`, so the link never ships and nothing dangles for
-anyone else. Nothing reads these links either: stow does not see them, no
-script sources them. They exist so an agent or a human can start from this
-repo, find the live config for *this* machine, and know where a candidate
-would land if it were promoted into a tracked package. Create one with:
-
-```bash
-cd ~/dotfiles && ln -sfn "$HOME/<where-it-lives>" <thing>.local
-```
-
-Current pointers:
-
-| Pointer | Points at | Notes |
-|---|---|---|
-| `9router.local` | `~/9router-config` — the gateway-side config extracted from the retired tree | see below |
-
-A pointer is a **candidate**, not a mirror: point it at wherever that config
-should live on this machine (the install tree, a scratch dir, a checkout), and
-treat it as the staging area. When a piece of it stabilises enough to be
-portable (host-specific bits moved into a globbed snippet or a template,
-secrets referenced by env var), promote that piece into a tracked package. Never
-track the pointer itself, and never let a doc describe a pointer that no longer
-exists.
-
-#### `9router.local`
-
-The gateway's own config — nginx vhosts, the firewall unit, the exported
-settings snapshot, the export/enforcement scripts — is host-side and is **not
-tracked here**. It used to live in a tracked `9router/` tree; that was removed
-because it only applies to the one host running the gateway, and a public repo
-is the wrong place for machine-specific listeners and service units. The
-pointer keeps it reachable from the tree. The retired tree was extracted to
-`~/9router-config` on this machine, and the pointer targets it:
-
-```bash
-cd ~/dotfiles && ln -sfn "$HOME/9router-config" 9router.local
-```
-
-Two things from the old tree are worth re-applying by hand on a gateway host,
-because losing them is an exposure rather than a broken feature:
-
-- a firewall unit that REJECTs public `:20128` on `eth0` — the app ignores its
-  unit's `HOSTNAME` and binds `0.0.0.0`, so that unit is the only thing keeping
-  the admin port off the internet;
-- an `ensure-settings` script that writes `rtkEnabled: true` and
-  `comboStrategy: "fallback"` into the live settings blob (both are silent when
-  absent, and `mergeWithDefaults` never writes defaults back).
+All AI model traffic goes through the **9router** gateway (`https://ai.workofekajaya.com/v1`, an OpenAI-compatible proxy). Models are declared in `omp/.omp/agent/models.yml` and referenced as `9router/<model-id>`. The gateway's own config (vhosts, firewall unit, settings blob) is **not** tracked here — see *Local config pointers*.
 
 **Exception: `dsh` is not on 9router by default.** It ships pointing at
 DeepSeek's official API with `DEEPSEEK_API_KEY`, per the "direct key first"
@@ -769,9 +709,9 @@ The provider route name `deepseek-official` is hardcoded in
 
 **The `[DONE]` sentinel is not a constraint here.** 9router's translated
 `/v1/messages` streams close on `event: message_stop` without a
-`data: [DONE]` sentinel — a known gateway bug worth a rebuild (notes live
-behind `9router.local`). It does not affect dsh on the pinned release: the
-`@deepseek-ai/dsh-llm-deepseek` parser terminates on `message_stop` and throws
+`data: [DONE]` sentinel — a known gateway bug worth a rebuild. It does not
+affect dsh on the pinned release: the `@deepseek-ai/dsh-llm-deepseek` parser
+terminates on `message_stop` and throws
 `STREAM_CLOSED` only when that event is missing — the string
 `without [DONE]` appears nowhere in the installed dsh. Verified end to end
 2026-10-23: a tool-calling turn against the gateway completes on both the
@@ -1089,8 +1029,7 @@ missing — it is answered by the *public* block, which keeps `auth_basic`. The
 regression is a Basic-auth prompt on the passwordless URL, not a dead listener;
 `nginx -t` passes either way, because a glob matching nothing is legal. Write
 `dsh/etc/nginx/snippets/dsh-tailnet.conf.example` first, then install the vhost.
-The 9router vhosts are host-side config now (see `9router.local`), so they are
-not installed from this repo.
+The 9router vhosts are host-side config and are not tracked here.
 
 `dsh-web-cookie.service` runs `~/bin/dsh-web-cookie-refresh` — the stow link into
 this repo — so there is no copy to place under `/usr/local/bin`. A copy there
@@ -1225,7 +1164,7 @@ was removed. What remains is the gateway side plus one MCP entry:
 | Part | Location | Synced? |
 |------|----------|---------|
 | MCP server entry (`jev` → `@jkudish/jev-mcp`) | `opencode/.config/opencode/opencode.json` | ✅ stowed |
-| `judge` model alias | the gateway's own config, behind `9router.local` | ❌ gateway-side |
+| `judge` model alias | the gateway's own config (not in this repo) | ❌ gateway-side |
 
 It is deliberately **not** in `omp/.omp/agent/mcp.json`: omp carries its own Jev
 integration instead, and a second entry would duplicate the same decision
@@ -1330,6 +1269,41 @@ Rules:
 - Mark intentional simplifications with a `ponytail:` comment.
 - Not lazy about: understanding the problem, input validation, error handling, security, accessibility.
 
+## Local config pointers: `*.local`
+
+Not everything configurable here belongs in git. A service on one host, an
+app's own settings tree, a scratch copy being trialled — those are real config,
+and they should still be findable from this repo. The convention is a
+**root-level `*.local` symlink**:
+
+```
+~/dotfiles/<thing>.local  →  wherever that thing's config lives  (gitignored)
+```
+
+`/*.local` is in `.gitignore`, so the link never ships and nothing dangles for
+anyone else. Nothing reads these links either: stow does not see them, no
+script sources them. They exist so an agent or a human can start from this
+repo, find the live config for *this* machine, and know where a candidate
+would land if it were promoted into a tracked package. Create one with:
+
+```bash
+cd ~/dotfiles && ln -sfn "$HOME/<where-it-lives>" <thing>.local
+```
+
+There are no current pointers.
+
+A pointer is a **candidate**, not a mirror: point it at wherever that config
+should live on this machine (the install tree, a scratch dir, a checkout), and
+treat it as the staging area. When a piece of it stabilises enough to be
+portable (host-specific bits moved into a globbed snippet or a template,
+secrets referenced by env var), promote that piece into a tracked package. Never
+track the pointer itself, and never let a doc describe a pointer that no longer
+exists.
+
+The 9router gateway is **retired from this repo entirely** — not a package and
+not a pointer. Its vhosts, firewall unit, settings snapshot and
+export/enforcement scripts were host-side config for one box, so they are gone;
+the gateway itself is an external service that `models.yml` reaches by URL.
 
 ## Machine-Specific Setup
 
@@ -1340,8 +1314,7 @@ After stowing, run these on each new machine:
 export NINEROUTER_API_KEY="your-key"   # add to ~/.zshenv.local
 ```
 
-The gateway's own config is not tracked here — see the `9router.local` pointer
-in the OMP section.
+The gateway's own config is not tracked here; see *Local config pointers*.
 
 Or run `bootstrap.sh` which handles all of the above automatically.
 
