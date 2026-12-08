@@ -21,9 +21,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   loader.
 - **The local install too.** All three mise versions are uninstalled (`dsh` is
   off `PATH`, its shim and the pin in `~/.config/mise/config.toml` gone), and
-  `~/.dsh`, `~/.dsh-superagent-personal` and `~/.config/dsh` are deleted. A
-  pre-removal copy of the repo tree and both harness homes is at
-  `~/.dsh-removal-backup/20261204-001203`.
+  `~/.dsh`, `~/.dsh-superagent-personal` and `~/.config/dsh` are deleted. The
+  repo tree as it stood before removal is still in git: restore it with
+  `git archive 8a598b3^ dsh | tar -x -C <dir>` from this repo.
 
 ### Fixed
 
