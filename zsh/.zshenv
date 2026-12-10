@@ -1,7 +1,15 @@
 # Zsh environment - sourced by all zsh sessions
 # Safe, portable exports only - no secrets, no host-specific values
 
-source "$HOME/.zshenv.local"
+# Machine-local plaintext overrides. Guarded: an unguarded `source` of a
+# missing file prints an error in every shell, including `zsh -c`.
+[[ -r "$HOME/.zshenv.local" ]] && source "$HOME/.zshenv.local"
+
+# Store-backed secrets from `pass`, filling only variables .zshenv.local did not
+# set. Interactive-only by default (see the file for the cost reasoning and the
+# DOTFILES_PASS_ENV override), so agent-spawned `zsh -c` shells stay free.
+[[ -r "$HOME/.zsh-pass-env" ]] && source "$HOME/.zsh-pass-env"
+
 # XDG Base Directory Specification
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"

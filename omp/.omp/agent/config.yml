@@ -1,15 +1,15 @@
 Models:
-  - 9router/*
+  - opencode/*
 modelRoles:
-  smol: 9router/smol
-  plan: 9router/coder
-  commit: 9router/coder
-  slow: 9router/coder
-  vision: 9router/coder
-  task: 9router/coder
-  advisor: 9router/advisor
-  tiny: 9router/smol
-  default: 9router/coder
+  default: opencode/deepseek-v4.1-flash
+  smol: opencode/glm-5.3-flash
+  tiny: opencode/glm-5.3-flash
+  plan: opencode/deepseek-v4.1-flash
+  commit: opencode/glm-5.3-flash
+  slow: opencode/kimi-k3
+  task: opencode/glm-5.3-flash
+  advisor: opencode/kimi-k3
+  vision: opencode/gemini-4-argon
 defaultThinkingLevel: auto
 steeringMode: one-at-a-time
 followUpMode: one-at-a-time

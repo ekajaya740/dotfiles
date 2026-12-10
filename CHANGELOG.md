@@ -8,6 +8,52 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.14.0] - 2026-12-10
+
+### Changed
+
+- **Every harness now runs on OpenCode Go; the OrcaRouter and 9router configs
+  are gone.** omp's `modelRoles` and `models.yml` provider, OpenCode's
+  `model`/`small_model`, the per-agent models in `oh-my-openagent.json`, the
+  rate-limit fallbacks and Pi's model declarations all point at the BYOK
+  endpoint `https://opencode.ai/inference/go/openai/v1`, keyed from
+  `OPENCODE_API_KEY`. DeepSeek V4.1 Flash is the default/plan model, GLM 5.3
+  Flash the cheap slots, Kimi K3 slow/advisor and Gemini 4 Argon the vision
+  fallback. OpenCode itself uses the built-in `opencode-go` provider, so no
+  custom provider block is tracked there.
+- **The 9router/OrcaRouter model catalogs are removed** from `models.yml`,
+  `opencode.json` and `pi/.pi/agent/models.json`; ids are the provider's flat
+  names, and windows, prices and modalities follow the provider metadata OpenCode
+  ships.
+- **The Jev MCP row is disabled.** It speaks OrcaRouter's SystemOne endpoint,
+  which the OpenCode Go endpoint does not serve; the row and its recipe stay
+  tracked (off) for anyone who re-enables a SystemOne backend.
+- **No second model path remains.** `opencode-openai-codex-auth` is dropped from
+  OpenCode's plugin list (it routed OpenAI calls on OAuth, around the endpoint),
+  and `pi/.pi/agent/models.json` declares only `opencode-go` — its `ollama` and
+  `jatevo` providers are removed.
+
+### Added
+
+- **Secrets can come from `pass`.** `zsh/.zsh-pass-env` (sourced after
+  `~/.zshenv.local`) exports any `pass` entry whose filename is an uppercase
+  shell identifier, but only when the variable is unset or empty and only in
+  interactive shells by default (`DOTFILES_PASS_ENV` overrides). `gpg` is
+  called with `--batch --pinentry-mode error` so a locked keyring fails in
+  milliseconds instead of blocking every shell.
+- **A per-host local-config pointer.** `local-config.example.md` is the tracked
+  template; a host copies it to `~/local-config.md` and links it in as
+  `local-config.local` (gitignored). `scripts/validate.sh` rejects a pointer
+  that resolves inside the repo, dangles, or is a regular file.
+
+### Fixed
+
+- **The harness invariant walks every provider and no longer pins a 9router
+  window.** It asserts a positive `contextWindow`, a complete four-key `cost`
+  block, and — in `opencode.json` — `input + output <= context`. A new check
+  fails if any `modelRoles` entry names a provider `models.yml` does not
+  declare.
+
 ## [1.13.1] - 2026-12-09
 
 ### Changed

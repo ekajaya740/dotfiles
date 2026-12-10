@@ -85,8 +85,8 @@ fi
 # already been found off-by-default at least once, and each one is silent when
 # wrong, and omp re-injecting a 66-skill catalog costs prefix tokens on every
 # single request. Shape checks do not catch any of that, so assert the values.
-# The 9router gateway's own settings are not checked here: that config lives
-# outside this repo.
+# Gateway settings are not checked here: OrcaRouter is a hosted service, so
+# there is no tracked config of its own.
 note "Harness invariants"
 if python3 -c 'import yaml' 2>/dev/null; then
     if inv="$(python3 -c "
@@ -120,10 +120,13 @@ else:
                             'skill under it needs a CLI that is not on this '
                             'host, so it is pure prefix cost' % pattern)
     roles = cfg.get('modelRoles') or {}
+    # The cheap slots are what keep auxiliary calls from costing a reasoning
+    # model's price; assert the exact cheap model, not merely a non-empty one.
     for role in ('smol', 'tiny'):
-        if not str(roles.get(role, '')).endswith('/smol'):
-            problems.append('omp modelRoles.%s must point at the smol combo '
-                            '(got %r)' % (role, roles.get(role)))
+        if str(roles.get(role, '')) != 'opencode/glm-5.3-flash':
+            problems.append('omp modelRoles.%s must point at '
+                            'opencode/glm-5.3-flash (got %r)'
+                            % (role, roles.get(role)))
     threshold = (cfg.get('compaction') or {}).get('thresholdPercent')
     if not isinstance(threshold, int) or threshold > 70:
         problems.append('omp compaction.thresholdPercent must be <= 70 '
@@ -132,12 +135,10 @@ else:
 
 # omp models.yml: every entry needs a real window and a complete cost block, or
 # omp cannot reason about price and compacts on a fictional ceiling. This walks
-# EVERY provider, not just 9router: orcarouter and shiteru were added later and
-# a 9router-only check would leave them unpriced while CI stayed green. The
-# three 9router combos the roles ride are additionally pinned at 400000 with the
-# authoritative flag - the gateway advertises 200000, but coder/advisor accepted
-# 379072 prompt tokens and smol accepted 398185, so the advertised number is a
-# floor, not the ceiling.
+# EVERY provider, not just one: a provider added later with no cost block is
+# priced at $0 and one with no window compacts on a fiction — both invisible
+# while the check was single-provider. Windows are per-model now (the gateway
+# serves 128k to 1M), so only "declared and positive" is asserted.
 try:
     models = yaml.safe_load(open('omp/.omp/agent/models.yml')) or {}
     providers = models.get('providers') or {}
@@ -151,17 +152,9 @@ try:
             cost = m.get('cost')
             if not isinstance(cost, dict) or [k for k in COST_KEYS if k not in cost]:
                 bad_cost.append(label)
-    entries = ((providers.get('9router') or {}).get('models')) or []
-    by_id = {m.get('id'): m for m in entries}
-    bad_pinned = [mid for mid in ('coder', 'smol', 'advisor')
-                  if (by_id.get(mid) or {}).get('contextWindow') != 400000
-                  or (by_id.get(mid) or {}).get('contextWindowAuthoritative') is not True]
     if bad_window:
         problems.append('models.yml entries without a positive contextWindow: %s'
                         % ', '.join(map(str, bad_window)))
-    if bad_pinned:
-        problems.append('models.yml 9router combos not pinned to 400000/authoritative: %s'
-                        % ', '.join(map(str, bad_pinned)))
     if bad_cost:
         problems.append('models.yml entries without a complete cost block: %s'
                         % ', '.join(map(str, bad_cost)))
@@ -171,7 +164,7 @@ except Exception as e:
 # opencode.json: a model whose limit.input + limit.output exceeds
 # limit.context is an impossible split - opencode derives the usable prompt
 # budget from input and silently over-admits. Hand-transcribing a gateway
-# catalog gets this wrong (orcarouter's grok-4.6 publishes output == context),
+# catalog gets this wrong (the vendor catalog is hand-transcribed),
 # so the arithmetic is asserted rather than trusted.
 try:
     oc = json.load(open('opencode/.config/opencode/opencode.json')) or {}
@@ -191,6 +184,19 @@ try:
                         % ', '.join(bad_limits))
 except Exception as e:
     problems.append('opencode.json limits unreadable: %s' % e)
+# Every role must name a provider that models.yml declares: one stale role is a
+# 404 at request time, which the shape checks above would not catch.
+try:
+    cfg = yaml.safe_load(open('omp/.omp/agent/config.yml')) or {}
+    models = yaml.safe_load(open('omp/.omp/agent/models.yml')) or {}
+    declared = set((models.get('providers') or {}).keys())
+    for role, value in (cfg.get('modelRoles') or {}).items():
+        provider = str(value).split('/', 1)[0]
+        if provider not in declared:
+            problems.append('omp modelRoles.%s names undeclared provider %r'
+                            % (role, provider))
+except Exception as e:
+    problems.append('omp model roles unreadable: %s' % e)
 
 print('; '.join(problems))
 " 2>/dev/null)" && [ -z "$inv" ]; then
@@ -254,6 +260,32 @@ if command -v stow >/dev/null 2>&1; then
     [ "$stow_bad" -eq 0 ] && pass "${#STOW_PACKAGES[@]} packages simulate clean"
 else
     fail "stow not installed"
+fi
+
+# ── 5. Local pointer hygiene ─────────────────────────────────
+# `local-config.local` is a per-host symlink to a file outside the repo (see
+# LOCAL-CONFIG.md). Two shapes break the point of it: a missing link is not an
+# error (a fresh clone has none), but a link that resolves INSIDE the repo would
+# make edits through it land in tracked files, and a link that dangles is a
+# stale pointer nobody will notice.
+note "Local config pointer"
+if [ -L local-config.local ]; then
+    # readlink -f normalises a path even when the target is missing, so probe
+    # existence separately; a dangling pointer is silent otherwise.
+    target="$(readlink -f local-config.local || true)"
+    repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+    if [ -z "$target" ] || [ ! -e "$target" ]; then
+        fail "local-config.local is a dangling symlink (target missing)"
+    else
+        case "$target" in
+            "$repo_root"/*) fail "local-config.local points inside the repo ($target); it must point outside" ;;
+            *) pass "local-config.local -> $target (outside the repo)" ;;
+        esac
+    fi
+elif [ -e local-config.local ]; then
+    fail "local-config.local must be a symlink, not a regular file (see local-config.example.md)"
+else
+    pass "no local-config.local (optional; template is local-config.example.md)"
 fi
 
 # ── 5. Release metadata ──────────────────────────────────────

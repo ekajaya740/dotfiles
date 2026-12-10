@@ -1,8 +1,8 @@
 {
   "enabled": true,
   "fallbackModels": [
-    "9router/ollama-cloud/glm-5.3-flash",
-    "9router/ollama-cloud/kimi-k2.6"
+    "opencode-go/glm-5.3-flash",
+    "opencode-go/kimi-k3"
   ],
   "cooldownMs": 300000,
   "patterns": [

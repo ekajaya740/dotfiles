@@ -1,0 +1,60 @@
+# ~/.zsh-pass-env - fill environment secrets from `pass`. Stowed from the
+# dotfiles repo; sourced by ~/.zshenv after ~/.zshenv.local.
+#
+# Precedence: ~/.zshenv.local wins. A variable it set is never touched here, so
+# a host can keep a plaintext override for one key while the rest come from the
+# store. Both are checked for every variable.
+#
+# No map file. The store IS the map: an entry whose FILENAME is an UPPERCASE
+# shell identifier is exported under that name when the variable is unset or
+# empty. One `pass insert somegroup/SOME_API_KEY` wires a new secret, and the
+# entry's location in the store does not matter.
+#
+# Cost control is why this file exists instead of a bare loop:
+#   `pass` shells out to gpg, and a LOCKED gpg-agent blocks on pinentry - 60s+
+#   in a terminal, forever in a non-tty. Measured on Arch: the same call with
+#   `--batch --pinentry-mode error` fails in 13ms. Every call here uses that,
+#   and the first failure aborts the load rather than retrying per variable.
+#
+# Because of that, the load is INTERACTIVE-ONLY by default, so the many
+# `zsh -c` shells a coding agent spawns stay free. Opt in otherwise:
+#
+#   DOTFILES_PASS_ENV=always   # load in every shell (keep the agent unlocked)
+#   DOTFILES_PASS_ENV=never    # never load; ~/.zshenv.local only
+#   DOTFILES_PASS_ENV=auto     # default: interactive shells only
+#
+# `zsh-pass-env` forces one load in the current shell, past the gate:
+#
+#   zsh -c 'zsh-pass-env && some-tool'
+
+zsh-pass-env() {
+    emulate -L zsh
+    (( $+commands[pass] )) || return 0
+
+    local store="${PASSWORD_STORE_DIR:-$HOME/.password-store}"
+    [[ -d "$store" ]] || return 0
+
+    local entry relative var value
+    for entry in "$store"/**/*.gpg(N); do
+        var="${entry:t}"      # basename
+        var="${var%.gpg}"
+        # Only UPPERCASE shell identifiers, so a lowercase basename like
+        # wifi/home.gpg cannot clobber `$home`, and notes/README stay out.
+        [[ "$var" == [A-Z_]* && "$var" != *[^A-Z0-9_]* ]] || continue
+        # Already provided by ~/.zshenv.local, which wins over the store.
+        [[ -n "${(P)var}" ]] && continue
+        relative="${entry#$store/}"
+        # --batch + error mode is the whole latency story; see the header.
+        value="$(PASSWORD_STORE_GPG_OPTS='--batch --pinentry-mode error' \
+                 command pass show "$relative" 2>/dev/null | head -n 1)" || return 0
+        [[ -n "$value" ]] || return 0
+        typeset -gx "$var=$value"
+    done
+    return 0
+}
+
+case "${DOTFILES_PASS_ENV:-auto}" in
+    never) ;;
+    always) zsh-pass-env ;;
+    *) [[ -o interactive ]] && zsh-pass-env ;;
+esac

@@ -22,7 +22,7 @@
 # Managed keys the template no longer defines are DELETED from the live file, so
 # removing a setting here actually removes it. Without that, a straight union
 # would keep a dropped `env`/`apiKeyHelper` alive forever — which is how an
-# ANTHROPIC_BASE_URL pointing at 9router would survive its own removal.
+# ANTHROPIC_BASE_URL pointing at a gateway would survive its own removal.
 #
 # Idempotent, and writes no secrets: any credential the template needs is read
 # from the environment at request time, never stored here.
@@ -80,8 +80,8 @@ if not isinstance(live, dict):
     live = {}
 
 # Undo the managed keys this template no longer defines, or a union would keep a
-# dropped setting alive forever (that is how an ANTHROPIC_BASE_URL pointing at
-# 9router would outlive its own removal). `env` is narrowed to the specific vars
+# dropped setting alive forever (that is how an ANTHROPIC_BASE_URL pointing at a
+# gateway would outlive its own removal). `env` is narrowed to the specific vars
 # this package used to set, so a hand-added variable in the same block survives.
 RETIRED_ENV = (
     "ANTHROPIC_BASE_URL",

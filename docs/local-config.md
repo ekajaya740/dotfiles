@@ -38,11 +38,11 @@ Two cases need more than a list entry:
 - **Claude Code** tracks *templates*, not the live files. The CLI rewrites
   `~/.claude/settings.json` and `~/.claude.json` in place, so `claude/install.sh`
   merges the tracked copies into them instead of linking.
-- **The 9router gateway** is outside entirely, not just untracked. The repo
-  reaches it by URL only (`models.yml` points at
-  `https://ai.workofekajaya.com/v1`); no copy of its listener config, service
-  units, or settings snapshot is tracked, because those apply to exactly one
-  machine and a public repo is the wrong place for them.
+- **The AI gateway** is outside entirely, not just untracked. The repo reaches
+  OpenCode Go by URL only (`models.yml` points at
+  `https://opencode.ai/inference/go/openai/v1`); it is a hosted service, so there is no
+  listener config, service unit, or settings snapshot that could be tracked at
+  all — the account's settings live in its console.
 
 ## The one store two harnesses share
 
@@ -63,13 +63,13 @@ prompt, and each harness's `mcp.json` is read only by that harness.
 
 `stow` folds a package into a single symlink when every file in a destination
 directory belongs to the package. For `omp` and `pi` that is fatal: the
-destination (`~/.omp/agent`, `~/.pi/agent`) also holds app state, so a folded
-directory means the app writes its database into the repo. Those
+destination (`~/.omp/agent`, `~/.pi/agent`) also holds app state, so a
+folded directory means the app writes its database into the repo. Those
 packages are listed in `STOW_NO_FOLDING` in `scripts/packages.sh`. The validator
 reads that list to pass `--no-folding` to `stow --simulate`, but a simulation of
 a folded package still succeeds — folding is legal. The actual guard is
-`bootstrap.sh`'s fold-hazard check, which warns when `~/.omp` or `~/.pi` is a
-symlink.
+`bootstrap.sh`'s fold-hazard check, which warns when `~/.omp` or
+`~/.pi` is a symlink.
 
 ## Promotion checklist
 
@@ -77,7 +77,7 @@ To bring a piece in from `LOCAL-CONFIG.md`:
 
 1. **De-host it.** Move host-specific values into a globbed snippet (nginx), a
    template with placeholders (`mcp.json.template`), or an env var reference
-   (`apiKeyEnv: NINEROUTER_API_KEY`). A literal secret, address, or absolute
+   (`apiKeyEnv: OPENCODE_API_KEY`). A literal secret, address, or absolute
    home path is the blocker, not the file itself.
 2. **Pick the owner.** Add the file under the package whose destination it maps
    to; if a new package, add it to `ALL_PACKAGES` in `scripts/packages.sh`.

@@ -19,13 +19,28 @@ file to read, nothing to create.
 |---|---|---|
 | Harness credentials | `~/.omp/agent/agent.db`, `~/.claude/.credentials.json`, `~/.pi/agent/auth.json` | Secrets; apps rewrite them |
 | Harness state | `~/.omp/agent/{sessions,memories,logs}/`, `~/.pi/agent/{sessions,npm}/` | Machine-local, large, churns |
-| Shell secrets | `~/.zshenv.local` (e.g. `NINEROUTER_API_KEY`, `DEEPSEEK_API_KEY`) | Credentials; gitignored |
-| 9router gateway | its own host: install dir, nginx vhosts, firewall unit, settings blob | External service, not part of these dotfiles |
+| Shell secrets | `~/.zshenv.local` (e.g. `OPENCODE_API_KEY`, `DEEPSEEK_API_KEY`) | Credentials; gitignored |
+| OpenCode Go | hosted BYOK endpoint; settings live in the OpenCode console, not here | External service, not part of these dotfiles |
 | Stow destinations the skills CLI writes | `~/.config/opencode/skills/` | Links into another repo |
 | Claude Code settings | `~/.claude/settings.json`, `~/.claude.json` | Rewritten by the CLI; deployed by `claude/install.sh` |
 
 The repo reaches the gateway only by URL (`models.yml`), and only through that
 URL — there is no tracked copy of its config.
+
+## Per-host promotion backlog
+
+The table above is what is outside the repo in general. What is outside it **on
+one machine** belongs in that machine's own list, linked in without ever being
+committed:
+
+```bash
+cp local-config.example.md ~/local-config.md   # edit there
+ln -sfn ~/local-config.md local-config.local   # gitignored (/*.local)
+```
+
+Read `local-config.example.md` for the row shape. The link and its target are
+both outside tracking; `scripts/validate.sh` fails if the link resolves inside
+the repo, dangles, or is a regular file.
 
 ## Promoting a piece
 

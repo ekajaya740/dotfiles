@@ -21,6 +21,7 @@ This document provides guidelines for AI agents and automation tools working wit
 ├── omarchy/.config/hypr/       → ~/.config/hypr (Hyprland/Omarchy; Arch-only, stow manually)
 ├── claude/.claude/             → ~/.claude (deployed by claude/install.sh, NOT stowed)
 ├── LOCAL-CONFIG.md             → tracked note: what lives outside the repo, and how to promote it
+├── local-config.example.md     → template for the per-host pointer (local-config.local, gitignored)
 ├── hypr-lua/omarchy4/          → no config; Omarchy 4 Lua port (not stowed)
 ├── .stowrc                     → stow defaults for every run from here (ignores .DS_Store)
 ├── scripts/validate.sh         → the check suite; CI runs this exact script
@@ -96,27 +97,20 @@ It runs, fail-closed:
 3. **YAML** parse of every tracked `*.yml` / `*.yaml` (workflows excluded).
 4. **Harness invariants** — the settings that make the cheap path cheap, asserted
    by value rather than by shape: omp's seven `skills.enable*` flags all
-   `false`, `modelRoles.smol`/`tiny` on the `smol` combo,
-   `compaction.thresholdPercent <= 70`, every provider in `models.yml` carrying
-   a positive `contextWindow` and a complete four-key `cost` block
-   (`input`/`output`/`cacheRead`/`cacheWrite`), the three combos the roles ride
-   (`coder`, `smol`, `advisor`) pinned at `contextWindow: 400000` with
-   `contextWindowAuthoritative: true`, and — in `opencode.json` — no model whose
-   `limit.input + limit.output` exceeds `limit.context`. Each of these has been
-   off-by-default or off-by-arithmetic at least once and each fails silently, so
-   a regression has to break the build rather than quietly re-add tokens to
-   every request. The pin exists because the gateway advertises `200000` for
-   those ids while the backends behind them keep serving past it — measured:
-   `coder` and `advisor` accepted a 379,072-token prompt and rejected one near
-   390k, `smol` accepted 398,185. Without the flag omp clamps back to the
-   advertised number and spends that headroom on compaction. `400000` overshoots
-   the `coder` wall on purpose: it is a ceiling for the compaction tier, and
-   `thresholdPercent: 70` stops a turn at 280k, so nothing ever reaches a size
-   the combo refuses. The window/cost rule walks **every** provider, not just
-   `9router`, because a provider added later with no `cost` is priced at `$0`
-   and one with no window compacts on a fiction — both invisible while the check
-   was 9router-only. The 9router gateway's own settings are **not** validated
-   here: that config lives outside this repo.
+   `false`, `modelRoles.smol`/`tiny` on the `opencode/glm-5.3-flash`
+   combo, `compaction.thresholdPercent <= 70`, every provider in `models.yml`
+   carrying a positive `contextWindow` and a complete four-key `cost` block
+   (`input`/`output`/`cacheRead`/`cacheWrite`), and — in `opencode.json` — no
+   model whose `limit.input + limit.output` exceeds `limit.context`. Each of
+   these has been off-by-default or off-by-arithmetic at least once and each
+   fails silently, so a regression has to break the build rather than quietly
+   re-add tokens to every request. The window/cost rule walks **every**
+   provider, not just one: a provider added later with no `cost` is priced at
+   `$0` and one with no window compacts on a fiction — both invisible while the
+   check was single-provider. Every `modelRoles` entry must also name a
+   provider `models.yml` declares, so a stale name or a typo is a build failure
+   instead of a 404 on a real turn. OrcaRouter's own settings are **not**
+   validated here: it is a hosted service with no tracked config.
 5. **`stow --simulate`** of every stowed package into a scratch target — proves
    every tracked file still maps to a real destination, without touching `$HOME`.
 6. **`release_dotfiles.py --check`**, which also validates `CHANGELOG.md`.
@@ -277,6 +271,36 @@ table in the same commit as any change to what lives outside the repo. The
 reasoning behind each exclusion — why a file cannot be tracked rather than
 simply is not — is in [`docs/local-config.md`](./docs/local-config.md).
 
+### The local pointer (per host, gitignored)
+
+`LOCAL-CONFIG.md` is the generic list. Each host can add **its own** promotion
+backlog with one link that is never committed:
+
+```
+local-config.example.md   ->  tracked template (the shape)
+local-config.local        ->  per-host symlink, GITIGNORED (/*.local)
+~/local-config.md         ->  the real file, OUTSIDE the repo
+```
+
+```bash
+cp local-config.example.md ~/local-config.md   # then edit it
+ln -sfn ~/local-config.md local-config.local   # from the repo root
+```
+
+The convention is what makes it safe: the link is ignored, its target is
+outside the repo, and nothing sources or stows either. Its only job is to hold
+host-specific config that *could* graduate into a tracked package, so
+configuration thinking stays centralised here while the host-specific values do
+not. When a row graduates, it moves under the owning package, gets stowed, and
+the row is deleted.
+
+`scripts/validate.sh` guards the shape, all four cases exercised: no link is
+fine (a fresh clone has none); a link resolving **inside** the repo fails
+(edits through it would hit tracked files); a **dangling** link fails (a stale
+pointer); a regular file fails (it must be a symlink, or its contents would be
+committed). Never point it at a tracked file, and never commit the target — if
+`git status` shows it, the ignore rule has been lost.
+
 ## Common Tasks
 
 ### Update OpenCode config
@@ -329,52 +353,51 @@ cd ~/dotfiles && stow <package>
 
 ### Model Configuration
 
-All AI model traffic goes through the **9router** gateway (`https://ai.workofekajaya.com/v1`, an OpenAI-compatible proxy). Models are declared in `omp/.omp/agent/models.yml` and referenced as `9router/<model-id>`. The gateway's own config is host-side, not tracked — see *Local config*.
-
-Two more providers are declared beside it, **neither of which is a default**:
-`shiteru` (`https://ai.shiteru.id/v1`) and `orcarouter`
-(`https://api.orcarouter.ai/v1`, OpenAI-compatible, key from
-`ORCAROUTER_API_KEY`). OrcaRouter carries Claude, GPT-5.6, Gemini, Grok and
-DeepSeek entries, each declared with a real `cost` block and a positive
-`contextWindow` - the same rule `validate.sh` enforces for **every** provider
-(not just 9router), because omp compacts on a fictional ceiling otherwise.
-
-Every harness here (omp, opencode, pi) has 9router plus these extra routes
-declared; only omp's `modelRoles` actually selects one.
+All AI model traffic goes through **OpenCode Go**, the OpenAI-compatible BYOK
+endpoint at `https://opencode.ai/inference/go/openai/v1`, keyed from
+`OPENCODE_API_KEY`. Models are declared in `omp/.omp/agent/models.yml` and
+referenced as `opencode/<model-id>`; ids are flat on the wire
+(`deepseek-v4.1-flash`, `glm-5.3-flash`, `kimi-k3`, `gemini-4-argon`).
 
 | Role | Model | Purpose |
 |------|-------|---------|
-| default | `9router/coder` | Primary agent |
-| smol | `9router/smol` | Quick/light tasks |
-| tiny | `9router/smol` | Smallest/cheapest jobs |
-| plan | `9router/coder` | Planning & architecture |
-| commit | `9router/coder` | Commit generation |
-| slow | `9router/coder` | Deep reasoning |
-| task | `9router/coder` | Subagent dispatch |
-| advisor | `9router/advisor` | Advice / review |
-| vision | `9router/coder` | Image-capable fallback |
+| default | `opencode/deepseek-v4.1-flash` | Primary agent |
+| smol | `opencode/glm-5.3-flash` | Quick/light tasks |
+| tiny | `opencode/glm-5.3-flash` | Smallest/cheapest jobs |
+| plan | `opencode/deepseek-v4.1-flash` | Planning & architecture |
+| commit | `opencode/glm-5.3-flash` | Commit generation |
+| slow | `opencode/kimi-k3` | Deep reasoning |
+| task | `opencode/glm-5.3-flash` | Subagent dispatch |
+| advisor | `opencode/kimi-k3` | Advice / review |
+| vision | `opencode/gemini-4-argon` | Image-capable fallback |
 
 **This table mirrors `modelRoles` in `omp/.omp/agent/config.yml` — that file is the
 source of truth.** Update this table in the same commit as any `modelRoles`
-change, or it drifts (it previously listed `cost-efficient` and a `designer` role
-that no longer exist).
+change, or it drifts. `scripts/validate.sh` now fails if a role names a provider
+that `models.yml` does not declare, which is what a stale provider name
+would do.
 
-Set `NINEROUTER_API_KEY` in your shell environment (`~/.zshenv.local`) to authenticate against the gateway.
+Set `OPENCODE_API_KEY` either in `~/.zshenv.local` or as a `pass` entry named
+`OPENCODE_API_KEY`; `zsh/.zsh-pass-env` fills any unset variable from the
+store.
 
-**Cheap/auxiliary slots in every other harness point at the same `smol` combo.**
+**Cheap/auxiliary slots in every other harness point at the same GLM Flash model.**
 
 | Harness | Setting | Value |
 |---------|---------|-------|
-| OpenCode | `model` / `small_model` | `9router/coder` / `9router/smol` |
+| OpenCode | `model` / `small_model` | `opencode-go/deepseek-v4.1-flash` / `opencode-go/glm-5.3-flash` |
+
+OpenCode needs no provider block: `opencode-go` is a built-in provider backed by
+the same endpoint and key, so only the two model defaults are tracked.
 
 Claude Code is deliberately **not** in that table: it runs against Anthropic's
-own API with its own login, so it has no 9router combo to point at.
+own API with its own login, so it has no OpenCode Go model to point at.
 
-The `smol` combo lives in the 9router `combos` table, not in any harness file, so
-there is no per-harness model list to keep in sync — but a harness that names a
-combo 9router does not have fails at request time with `No active credentials
-for provider: openai`, which is why the dead `cost-efficient` /
-`combo-profill-*` entries are gone from `models.yml` and `opencode.json`.
+Unlike the retired combo table, OpenCode Go model ids are the provider's own, so
+a harness that names a model the account cannot reach fails at request time with
+the provider's error (for example `insufficient_user_quota` or a
+`Free models are not available to this account yet` refusal). Check the id
+against `GET /v1/models` before adding one.
 
 ### Update OMP config
 
@@ -412,17 +435,18 @@ Configured in `omp/.omp/agent/mcp.json` (oMP), `opencode/.config/opencode/openco
 | lightpanda | **none** — installed by `bootstrap.sh`, registered in no tracked config | `lightpanda mcp` (installed to `~/.local/bin`) | Native headless browser MCP — markdown, semantic tree, structured data, JS eval |
 | grep_app | opencode | `bunx -y @modelcontextprotocol/server-github` | GitHub API access |
 | expect | opencode | `npx -y expect-cli@latest mcp` | Terminal-expectation testing |
-| jev | opencode | `npx -y @jkudish/jev-mcp` (SystemOne via `JEV_*`, key from `NINEROUTER_API_KEY`) | TypeSafe Jev decision model |
+| jev | opencode (row ships `enabled: false`) | `npx -y @jkudish/jev-mcp` (SystemOne via `JEV_*`, needs an OrcaRouter key) | TypeSafe Jev decision model — dormant while every model call goes to OpenCode Go |
 | genoffice | omp, opencode, pi, claude | `/Applications/GenOffice.app/Contents/Resources/cli/genoffice mcp` | GenOffice documents — 32 tools to read/write docx, xlsx, pptx and pdf, render pages, merge templates |
 
 **codebase-memory-mcp** is a high-performance code intelligence MCP server. It indexes codebases into a persistent knowledge graph for fast structural queries. It is a plain npm package, so `bootstrap.sh` installs it with `mise use -g npm:codebase-memory-mcp@latest` and every harness calls it by bare name off PATH — no absolute path, no `npx -y` wrapper. Hard-coding a path (the old `~/.local/bin/...` / `/Users/...` forms) was the bug: the binary lives wherever mise's node install puts it, so a pinned path silently became a spawn failure.
 
 **Enabled by default, opt-in per machine.** `codebase-memory-mcp`, `context7`,
-`grep_app`, `expect` and `jev` are `enabled: true` because `bootstrap.sh` (or
-`npx`) guarantees the command exists. `genoffice` is off or dormant everywhere —
-`enabled: false` in omp, OpenCode and the Claude template,
-`lifecycle: "lazy"` in Pi — because the tracked command is a macOS app-bundle
-path. On any host
+`grep_app` and `expect` are `enabled: true` because `bootstrap.sh` (or
+`npx`) guarantees the command exists. `jev` ships `enabled: false`: it speaks
+OrcaRouter's SystemOne endpoint, which the OpenCode Go endpoint does not serve,
+so enabling it needs a SystemOne backend and key first. `genoffice` is off or dormant everywhere —
+`enabled: false` in omp, OpenCode and the Claude template, and
+`lifecycle: "lazy"` in Pi — because the tracked command is a macOS app-bundle path. On any host
 where `genoffice install-cli` ran, change the command to the `genoffice` on
 `PATH` and flip it on; the tracked files keep the bundle path so no host's
 install location leaks into a public repo. `pencil` is **not** configured
@@ -504,30 +528,30 @@ typed questions (pick one, score, yes/no) and never writes prose. Several tools
 use it to make cheap per-turn judgments: model routing, context compaction,
 guardrails. It is *not* a chat model, so nothing here goes in `models.yml`.
 
-**Backend: 9router SystemOne, not OpenRouter and not TypeSafe.** 9router exposes
-Jev 1.14 as the model alias `judge` in its `modelAliases` kv scope, backed by
-`openrouter/typesafe/jev-1.14` through the `openrouter` provider. Every Jev
-consumer reaches it at `POST https://ai.workofekajaya.com/v1/systemone` with
-`model: judge` and `JEV_PROVIDER=compatible`, authenticated with
-`NINEROUTER_API_KEY` — so there is no separate `OPENROUTER_API_KEY` or
-`TYPESAFE_API_KEY` to manage, and the key never has to leave the gateway.
+**Backend: OrcaRouter SystemOne, currently dormant.** OrcaRouter exposes Jev
+1.14 as the model id `typesafe/jev-1.14` on
+`POST https://api.orcarouter.ai/v1/systemone`. The tracked row keeps that
+recipe but ships `enabled: false`, because every chat call now goes to the
+OpenCode Go endpoint and that endpoint does not serve SystemOne; re-enable it
+only with an OrcaRouter key and `JEV_PROVIDER=compatible`,
+`JEV_API_BASE_URL` as listed there, `JEV_MCP_MODEL=typesafe/jev-1.14`, and
+`JEV_API_KEY={env:ORCAROUTER_API_KEY}`.
 
-**Clients send `judge`, never `openrouter/typesafe/jev-1.14`.** The latter is a
-9router-internal alias, resolved inside the gateway; copying it into a client
-config only works if that config also points at 9router. Pointed at OpenRouter
-direct it fails with `401 User not found.` — OpenRouter's reply to a key that is
-revoked or belongs to no account, which is also what a config left over from the
-abandoned OpenRouter-direct era produces.
+**Every client sends `typesafe/jev-1.14`, the vendor id.** The old gateway hid
+Jev behind a `judge` alias resolved inside the gateway; OrcaRouter requires the
+real id, and a client that still sends `judge` gets a model-not-found error.
 
-OpenRouter direct was abandoned: the account's allowed-providers guardrail
-permits only `typesafe`, so every other OpenRouter model 404s. Routing through
-9router sidesteps that. It was briefly wired in as the **smart-router
-`routerModel`** for every combo, then removed: `buildChoiceCriteria()` maps each
-member to a bare `null`, so the judge ranks on vendor names with no price or
-latency input, its confidence sits at 0.07–0.58 (p50 ≈ 0.13) against a 0.8
-default, and a below-threshold answer writes no sticky entry — so it cost a
-~500 ms round trip per turn to reproduce an order that member sequencing already
-encodes. `judge` remains an alias and an MCP tool; it is not in the request path.
+**A quota, not a schema error, is the common failure.** Verified 2026-12-03
+against a key with no credits: the endpoint answers
+`{"error":{"message":"You're out of credits","type":"insufficient_user_quota"}}`
+for a well-formed `choice` question. So a `4xx` here can mean the request was
+fine and the account is unfunded; check the body before changing the payload.
+
+Jev was removed as a **smart-router `routerModel`** for every combo: the judge
+ranked on vendor names with no price or latency input, and a below-threshold
+answer writes no sticky entry — so it cost a round trip per turn to reproduce an
+order that member sequencing already encodes. It remains an MCP/decision tool;
+it is not in the request path.
 
 **Jev is a decisions model — it cannot write prose.** On `/v1/chat/completions`
 it returns `typesafe/jev-1.14 is a decisions model and cannot be used with the
@@ -573,16 +597,16 @@ is not tracked either — it holds the OAuth account and per-project state, so i
 ### Model Configuration
 
 **Claude Code stays on Anthropic's own API.** It is the one harness here that
-does *not* ride 9router: no `ANTHROPIC_BASE_URL`, no `apiKeyHelper`, no model
+does *not* ride the gateway: no `ANTHROPIC_BASE_URL`, no `apiKeyHelper`, no model
 aliases. Auth comes from `~/.claude/.credentials.json` (the normal `claude`
 login), and the model is whatever the user last picked in `/model`.
 
 This was tried the other way and reverted — pointing `ANTHROPIC_BASE_URL` at
-`https://ai.workofekajaya.com` with `coder`/`advisor`/`smol` as the Sonnet/Opus/
-Haiku aliases worked, but it silently replaced the user's own Claude
+the self-hosted gateway with per-role aliases as the Sonnet/Opus/Haiku models
+worked, but it silently replaced the user's own Claude
 subscription with gateway spend and dropped the `unrecognized_model` notice
-that `CLAUDE_CODE_MAX_CONTEXT_TOKENS` used to hide. Keep 9router out of this
-file unless the user asks for it explicitly.
+that `CLAUDE_CODE_MAX_CONTEXT_TOKENS` used to hide. Keep a gateway base URL out
+of this file unless the user asks for it explicitly.
 
 `settings.json` therefore carries only non-model keys: `enabledPlugins`,
 `extraKnownMarketplaces`, `skipDangerousModePermissionPrompt`, and `$schema`.
@@ -601,8 +625,8 @@ the `claude` CLI live in `~/.claude/plugins` (machine-local, untracked).
 `pi/.pi/agent/models.json` → `~/.pi/agent/models.json` and
 `pi/.pi/agent/mcp.json` → `~/.pi/agent/mcp.json` are the tracked files. The MCP
 file is read by the `pi-mcp-extension`; that extension and every other Pi plugin
-live in `~/.pi/agent/npm/` and are machine-local. The model file declares the
-`ollama`, `jatevo` and `orcarouter` providers; Pi *reads* it and keeps UI state
+live in `~/.pi/agent/npm/` and are machine-local. The model file declares a
+single `opencode-go` provider; Pi *reads* it and keeps UI state
 in `models-store.json` beside it, so a symlink is safe. A plugin whose package
 disappears upstream must be dropped from `settings.json`'s `packages` list - a
 dead entry aborts every `pi` invocation with
@@ -660,17 +684,17 @@ Rules:
 After stowing, run these on each new machine:
 
 ```bash
-# Set the 9router gateway key (all AI model traffic)
-export NINEROUTER_API_KEY="your-key"   # add to ~/.zshenv.local
+# Set the OpenCode Go key (all AI model traffic)
+export OPENCODE_API_KEY="your-key"   # add to ~/.zshenv.local
 ```
+
+Or skip the plaintext file entirely: `zsh/.zsh-pass-env` fills every variable
+the local file did not set from `pass`, so a
+`pass insert <group>/OPENCODE_API_KEY` is enough.
 
 The gateway's own config is not tracked here; see *Local config*.
 
 Or run `bootstrap.sh` which handles all of the above automatically.
-
-Optional extra provider keys, neither one a default: `SHITERU_API_KEY` and
-`ORCAROUTER_API_KEY`, same `~/.zshenv.local`. Without a key the route stays
-declared and every request to it fails auth.
 
 ## Agent Skills
 

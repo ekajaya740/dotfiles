@@ -3,6 +3,14 @@ nvim/nvim/plugin/
 # Zsh local overrides (secrets, host-specific config)
 zsh/.zshenv.local
 
+# Local config candidate list. `local-config.local` is a per-host symlink to a
+# markdown file kept OUTSIDE this repo (see LOCAL-CONFIG.md); it records the
+# machine's own config that could be promoted into a package here. The repo
+# ships the shape as `local-config.example.md`; the live link and its target
+# never enter history. Root-only, so a future `*.local` deeper in the tree is
+# still governed by its own rule.
+/*.local
+
 # Sisyphus agent drafts and plans
 .sisyphus/
 
@@ -55,10 +63,12 @@ claude/.claude/*
 *.lock
 omarchy-legacy-backup/
 
+
 # Hyprland Lua port: only the live overrides under hypr-lua/ are versioned
 hypr-lua/standalone/
 hypr-lua/APPLY.md
 hypr-lua/apply.sh
+
 
 hypr-lua/fix-snapper.sh
 

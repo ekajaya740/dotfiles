@@ -354,6 +354,8 @@ setup_mise() {
         eval "$("$mise_bin" activate bash --shims)"
     fi
 
+    # Install dev tools via mise. They are pinned deliberately so a toolchain
+    # bump is a reviewable diff rather than an overnight surprise.
     info "installing node, yarn, make, neovim, vim, opencode, pi via mise"
     mise use -g \
         node@lts \
@@ -584,9 +586,11 @@ main() {
           Arch:   yay -S omp-bin opencode-cli-bin
           Debian: install from respective package managers
 
-      • For OMP/OpenCode, the config assumes the 9router gateway models.
-        Make sure NINEROUTER_API_KEY is set in your environment:
-          export NINEROUTER_API_KEY="your-key"
+      • For OMP/OpenCode, the config assumes the OpenCode Go endpoint.
+        Set OPENCODE_API_KEY either in ~/.zshenv.local or in `pass`:
+          pass insert <group>/OPENCODE_API_KEY
+        zsh/.zsh-pass-env exports any pass entry whose filename is an
+        uppercase env name, so the group is yours to choose.
 
     See ~/dotfiles/AGENTS.md for more details.
     ─────────────────────────────────────────────

@@ -8,14 +8,13 @@ Everything is stowed into `$HOME` with GNU Stow, except the pieces noted below.
 **Neovim includes:**
 - [rest.nvim](https://github.com/rest-nvim/rest.nvim) - HTTP client for testing APIs directly from `.http` files (see [AGENTS.md](./AGENTS.md) for usage)
 
-**AI harnesses** mostly ride the same **9router** gateway, so they share model
-combos and fallback chains (Claude Code is the exception — it keeps Anthropic's
-own API):
+**AI harnesses** mostly ride the same **OpenCode Go** endpoint, so they share a
+model catalog (Claude Code is the exception — it keeps Anthropic's own API):
 
-- **oh-my-pi (OMP)** - AI coding agent for the terminal (`omp` CLI), with 9router model roles (see [AGENTS.md](./AGENTS.md) for details)
+- **oh-my-pi (OMP)** - AI coding agent for the terminal (`omp` CLI), with OpenCode Go model roles (see [AGENTS.md](./AGENTS.md) for details)
 - **OpenCode** - terminal coding agent
-- **Claude Code** - stays on Anthropic's own API (no `ANTHROPIC_BASE_URL`). No plugin is wired from this repo: `jev-router`, which asked TypeSafe Jev (via 9router SystemOne) which agent and model a subagent call needed, went with the broken jev CLI (see [AGENTS.md](./AGENTS.md))
-- **GenOffice** - desktop document suite whose in-app agent and `genoffice mcp` server use the same 9router `coder` combo (machine-local settings; see [AGENTS.md](./AGENTS.md))
+- **Claude Code** - stays on Anthropic's own API (no `ANTHROPIC_BASE_URL`). No plugin is wired from this repo: `jev-router`, which asked TypeSafe Jev (via OrcaRouter SystemOne) which agent and model a subagent call needed, went with the broken jev CLI (see [AGENTS.md](./AGENTS.md))
+- **GenOffice** - desktop document suite whose in-app agent and `genoffice mcp` server use the same gateway model (OpenCode Go) (machine-local settings; see [AGENTS.md](./AGENTS.md))
 
 **Pi agent extensions:**
 - [pi-mcp-extension](https://github.com/irahardianto/pi-mcp-extension) - MCP client for Pi; serves `~/.pi/agent/mcp.json`, which registers `codebase-memory-mcp` (eager) and GenOffice (lazy)
@@ -40,17 +39,11 @@ top-level directory.
 - `omp/.omp/agent/models.yml` -> `~/.omp/agent/models.yml` (custom providers & models)
 - `omp/.omp/agent/mcp.json` -> `~/.omp/agent/mcp.json` (MCP servers)
 - `pi/.pi/agent/mcp.json` -> `~/.pi/agent/mcp.json` (MCP servers for the `pi-mcp-extension`)
-- `pi/.pi/agent/models.json` -> `~/.pi/agent/models.json` (provider + model declarations)
 - `omarchy/.config/hypr/` -> `~/.config/hypr` (Hyprland/Omarchy; **Arch-only, stow by hand** — not in `STOW_PACKAGES`)
 
 `omp` and `pi` share their target directory with app-managed state
 (databases, sessions, credentials), so they must be stowed with `--no-folding`
 (handled by `bootstrap.sh` and `sync-dotfiles.sh` via `STOW_NO_FOLDING`).
-
-`.stowrc` at the repo root sets defaults for every `stow` run (the scripts and
-`scripts/validate.sh` both `cd` there first): it ignores macOS `.DS_Store`,
-which is never tracked and would otherwise abort a real restow after one Finder
-browse of a package.
 
 ### Stowing a subset
 
@@ -72,6 +65,7 @@ subset never unlinks the packages you left out.
 - `claude/.claude/settings.json` -> merged into `~/.claude/settings.json` by `claude/install.sh` (plugin and marketplace enablement; no model keys, no status line)
 - `claude/.claude/mcp.json.template` -> merged into `~/.claude.json` by `claude/install.sh` (user-scope MCP servers)
 - `LOCAL-CONFIG.md` -> tracked note listing config that lives outside this repo, with where each piece lives and how to promote it; reasoning in [docs/local-config.md](./docs/local-config.md)
+- `local-config.example.md` -> template for a per-host, gitignored `local-config.local` symlink to `~/local-config.md` — that host's own promotion backlog (see *Local config* in [AGENTS.md](./AGENTS.md))
 - `hypr-lua/omarchy4/` -> Omarchy 4 Lua port (not yet stowed)
 - `~/.agents/skills` (a symlink to the separate `ekajaya740/skills` collection repo) -> **not tracked**; third-party agent skills, see *Agent Skills* below
 
