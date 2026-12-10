@@ -66,6 +66,7 @@ subset never unlinks the packages you left out.
 - `claude/.claude/settings.json` -> merged into `~/.claude/settings.json` by `claude/install.sh` (plugin and marketplace enablement; no model keys, no status line)
 - `claude/.claude/mcp.json.template` -> merged into `~/.claude.json` by `claude/install.sh` (user-scope MCP servers)
 - `LOCAL-CONFIG.md` -> tracked note listing config that lives outside this repo, with where each piece lives and how to promote it; reasoning in [docs/local-config.md](./docs/local-config.md)
+- `docs/secrets.md` -> how the shell reaches a secret: precedence, `pass` and macOS Keychain naming rules, moving a key off `~/.zshenv.local`, verification, troubleshooting
 - `local-config.example.md` -> template for a per-host, gitignored `local-config.local` symlink to `~/local-config.md` — that host's own promotion backlog (see *Local config* in [AGENTS.md](./AGENTS.md))
 - `hypr-lua/omarchy4/` -> Omarchy 4 Lua port (not yet stowed)
 - `~/.agents/skills` (a symlink to the separate `ekajaya740/skills` collection repo) -> **not tracked**; third-party agent skills, see *Agent Skills* below

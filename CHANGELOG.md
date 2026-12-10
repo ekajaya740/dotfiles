@@ -52,7 +52,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `DOTFILES_KEYCHAIN_KEYS`, skipping any variable the local file or `pass`
   already set. Keychains cannot be enumerated without per-item access prompts,
   so the names are listed rather than discovered. macOS only; interactive-only
-  by default (`DOTFILES_KEYCHAIN_ENV` overrides).
+  by default (`DOTFILES_KEYCHAIN_ENV` overrides). The full guide, including
+  moving a key off the plaintext file, is `docs/secrets.md`.
 - **Console BYOK reaches omp and pi.** A provider connection for Ollama Cloud,
   served by the OpenCode Console at
   `https://opencode.ai/inference/custom/conn_...`, is declared as

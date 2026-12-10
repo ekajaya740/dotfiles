@@ -746,6 +746,9 @@ variable empty. Both stores are interactive-shell-only by default
 (`DOTFILES_PASS_ENV` / `DOTFILES_KEYCHAIN_ENV` override) so agent-spawned
 `zsh -c` shells stay free.
 
+The full guide — precedence, store naming rules, moving a key off the plaintext
+file, verification and troubleshooting — is [`docs/secrets.md`](./docs/secrets.md).
+
 The gateway's own config is not tracked here; see *Local config*.
 
 Or run `bootstrap.sh` which handles all of the above automatically.

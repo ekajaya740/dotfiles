@@ -21,6 +21,9 @@ file to read, nothing to create.
 | Harness state | `~/.omp/agent/{sessions,memories,logs}/`, `~/.pi/agent/{sessions,npm}/` | Machine-local, large, churns |
 | Shell secrets | `~/.zshenv.local` (e.g. `OPENCODE_API_KEY`, `DEEPSEEK_API_KEY`); `pass` and the macOS login Keychain are read by the zsh loaders | Credentials; gitignored |
 | OpenCode Go | hosted BYOK endpoint; settings live in the OpenCode console, not here | External service, not part of these dotfiles |
+
+How the shell reaches these stores is covered in
+[`docs/secrets.md`](./docs/secrets.md).
 | Stow destinations the skills CLI writes | `~/.config/opencode/skills/` | Links into another repo |
 | Claude Code settings | `~/.claude/settings.json`, `~/.claude.json` | Rewritten by the CLI; deployed by `claude/install.sh` |
 
