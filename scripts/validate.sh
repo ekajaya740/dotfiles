@@ -120,13 +120,16 @@ else:
                             'skill under it needs a CLI that is not on this '
                             'host, so it is pure prefix cost' % pattern)
     roles = cfg.get('modelRoles') or {}
-    # The cheap slots are what keep auxiliary calls from costing a reasoning
-    # model's price; assert the exact cheap model, not merely a non-empty one.
-    for role in ('smol', 'tiny'):
-        if str(roles.get(role, '')) != 'opencode/glm-5.3-flash':
-            problems.append('omp modelRoles.%s must point at '
-                            'opencode/glm-5.3-flash (got %r)'
-                            % (role, roles.get(role)))
+    # The Go workspace disabled GLM 5.3 Flash and Kimi K3 (403 Model access is
+    # disabled), so every role points at the one model it can call. Assert all
+    # of them by value: a later edit must not quietly reintroduce an
+    # inaccessible model into a slot that fails only at request time.
+    expected_role_model = 'console-ollama-cloud/deepseek-v4.1-flash'
+    for role in ('default', 'smol', 'tiny', 'plan', 'commit', 'slow',
+                 'task', 'advisor', 'vision'):
+        if str(roles.get(role, '')) != expected_role_model:
+            problems.append('omp modelRoles.%s must point at %s (got %r)'
+                            % (role, expected_role_model, roles.get(role)))
     threshold = (cfg.get('compaction') or {}).get('thresholdPercent')
     if not isinstance(threshold, int) or threshold > 70:
         problems.append('omp compaction.thresholdPercent must be <= 70 '
@@ -200,7 +203,7 @@ except Exception as e:
 
 print('; '.join(problems))
 " 2>/dev/null)" && [ -z "$inv" ]; then
-        pass "harness invariants hold (smol roles, catalog, compaction, windows)"
+        pass "harness invariants hold (model roles, catalog, compaction, windows)"
     else
         fail "harness invariants: ${inv:-unparseable}"
     fi

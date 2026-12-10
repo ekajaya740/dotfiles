@@ -97,8 +97,8 @@ It runs, fail-closed:
 3. **YAML** parse of every tracked `*.yml` / `*.yaml` (workflows excluded).
 4. **Harness invariants** — the settings that make the cheap path cheap, asserted
    by value rather than by shape: omp's seven `skills.enable*` flags all
-   `false`, `modelRoles.smol`/`tiny` on the `opencode/glm-5.3-flash`
-   combo, `compaction.thresholdPercent <= 70`, every provider in `models.yml`
+   `false`, `modelRoles.smol`/`tiny` on `opencode/deepseek-v4.1-flash`,
+   `compaction.thresholdPercent <= 70`, every provider in `models.yml`
    carrying a positive `contextWindow` and a complete four-key `cost` block
    (`input`/`output`/`cacheRead`/`cacheWrite`), and — in `opencode.json` — no
    model whose `limit.input + limit.output` exceeds `limit.context`. Each of
@@ -353,23 +353,28 @@ cd ~/dotfiles && stow <package>
 
 ### Model Configuration
 
-All AI model traffic goes through **OpenCode Go**, the OpenAI-compatible BYOK
-endpoint at `https://opencode.ai/inference/go/openai/v1`, keyed from
-`OPENCODE_API_KEY`. Models are declared in `omp/.omp/agent/models.yml` and
-referenced as `opencode/<model-id>`; ids are flat on the wire
-(`deepseek-v4.1-flash`, `glm-5.3-flash`, `kimi-k3`, `gemini-4-argon`).
+All AI model traffic rides the **Ollama Cloud Console connection** first: the
+OpenAI-compatible endpoint `https://opencode.ai/inference/custom/conn_...`,
+declared as `console-ollama-cloud`, with **OpenCode Go**
+(`https://opencode.ai/inference/go/openai/v1`) kept as the fallback provider.
+The fallback is wired, not just documented: omp's `retry.fallbackChains` maps
+`console-ollama-cloud/*` to `opencode/*` (same model id, other provider), and
+OpenCode's rate-limit plugin falls back to `opencode-go/deepseek-v4.1-flash`.
+Both use `OPENCODE_API_KEY`; Console holds the Ollama credential and injects it
+per request. Models are declared in `omp/.omp/agent/models.yml` and referenced
+as `<provider>/<model-id>`; ids are flat on the wire.
 
 | Role | Model | Purpose |
 |------|-------|---------|
-| default | `opencode/deepseek-v4.1-flash` | Primary agent |
-| smol | `opencode/glm-5.3-flash` | Quick/light tasks |
-| tiny | `opencode/glm-5.3-flash` | Smallest/cheapest jobs |
-| plan | `opencode/deepseek-v4.1-flash` | Planning & architecture |
-| commit | `opencode/glm-5.3-flash` | Commit generation |
-| slow | `opencode/kimi-k3` | Deep reasoning |
-| task | `opencode/glm-5.3-flash` | Subagent dispatch |
-| advisor | `opencode/kimi-k3` | Advice / review |
-| vision | `opencode/gemini-4-argon` | Image-capable fallback |
+| default | `console-ollama-cloud/deepseek-v4.1-flash` | Primary agent |
+| smol | `console-ollama-cloud/deepseek-v4.1-flash` | Quick/light tasks |
+| tiny | `console-ollama-cloud/deepseek-v4.1-flash` | Smallest/cheapest jobs |
+| plan | `console-ollama-cloud/deepseek-v4.1-flash` | Planning & architecture |
+| commit | `console-ollama-cloud/deepseek-v4.1-flash` | Commit generation |
+| slow | `console-ollama-cloud/deepseek-v4.1-flash` | Deep reasoning |
+| task | `console-ollama-cloud/deepseek-v4.1-flash` | Subagent dispatch |
+| advisor | `console-ollama-cloud/deepseek-v4.1-flash` | Advice / review |
+| vision | `console-ollama-cloud/deepseek-v4.1-flash` | Image-capable fallback |
 
 **This table mirrors `modelRoles` in `omp/.omp/agent/config.yml` — that file is the
 source of truth.** Update this table in the same commit as any `modelRoles`
@@ -377,18 +382,23 @@ change, or it drifts. `scripts/validate.sh` now fails if a role names a provider
 that `models.yml` does not declare, which is what a stale provider name
 would do.
 
-Set `OPENCODE_API_KEY` either in `~/.zshenv.local` or as a `pass` entry named
-`OPENCODE_API_KEY`; `zsh/.zsh-pass-env` fills any unset variable from the
-store.
+Set `OPENCODE_API_KEY` either in `~/.zshenv.local`, as a `pass` entry named
+`OPENCODE_API_KEY`, or — on macOS — as a Keychain item whose service is
+`OPENCODE_API_KEY`. `zsh/.zsh-pass-env` and `zsh/.zsh-keychain-env` fill any
+unset variable from those stores; precedence is `~/.zshenv.local`, then `pass`,
+then the Keychain.
 
-**Cheap/auxiliary slots in every other harness point at the same GLM Flash model.**
+**Every other harness points at the same model on the Console connection.**
 
 | Harness | Setting | Value |
 |---------|---------|-------|
-| OpenCode | `model` / `small_model` | `opencode-go/deepseek-v4.1-flash` / `opencode-go/glm-5.3-flash` |
+| OpenCode | `model` / `small_model` | `console-ollama-cloud/deepseek-v4.1-flash` (both) |
 
-OpenCode needs no provider block: `opencode-go` is a built-in provider backed by
-the same endpoint and key, so only the two model defaults are tracked.
+OpenCode 1.19.6 does **not** accept the newer `providers` schema — it logs
+`configuration compatibility diagnostic ... kind=unsupported` and drops the
+block. The tracked config therefore uses the legacy form your example showed:
+`provider.<id>.{npm, options, models}`, with the key as
+`{env:OPENCODE_API_KEY}`. `opencode-go` stays built in as the fallback.
 
 Claude Code is deliberately **not** in that table: it runs against Anthropic's
 own API with its own login, so it has no OpenCode Go model to point at.
@@ -398,6 +408,37 @@ a harness that names a model the account cannot reach fails at request time with
 the provider's error (for example `insufficient_user_quota` or a
 `Free models are not available to this account yet` refusal). Check the id
 against `GET /v1/models` before adding one.
+
+### Console BYOK
+
+`console-ollama-cloud` in `omp/.omp/agent/models.yml` and
+`pi/.pi/agent/models.json` routes through an OpenCode Console **provider
+connection** (`https://opencode.ai/inference/custom/conn_...`), not the Go
+endpoint. Console stores the Ollama Cloud credential and adds it per request, so
+the harnesses only send `OPENCODE_API_KEY`; no `OLLAMA_API_KEY` is needed. The
+provider id is not `ollama-cloud` on purpose — omp ships a built-in provider by
+that name, and a `models.yml` entry for it overrides the base URL for its whole
+catalog, including models the connection has disabled.
+
+The connection's enabled chat models are listed by hand because Console exposes
+no catalog file; `clef:27b` is a decision model and is omitted. Every omp role
+and OpenCode's `model`/`small_model` point at
+`console-ollama-cloud/deepseek-v4.1-flash`; `opencode-go` remains the declared
+fallback. The gateway reports an *estimated* per-request price, so the `cost`
+blocks are zero rather than a list price this repo cannot know.
+
+The tracked OpenCode `provider` block reaches the connection without `/connect`.
+Connecting the workspace in OpenCode instead surface it natively as
+`<Workspace> / Ollama Cloud`.
+
+A key added to `~/.zshenv.local` reaches only processes started afterwards.
+A shell reads the file once at startup, so a terminal opened before the edit
+keeps the old environment: launching omp from it — even as a new session —
+resolves the `apiKey: OPENCODE_API_KEY` entry to the literal name, and the
+gateway answers `401 Invalid credential` (a missing key would say
+`A credential is required`). Run `exec zsh -l` in that terminal, or open a new
+one, before starting omp. GUI launches read the compositor's environment, so
+export the key there if they must see it too.
 
 ### Update OMP config
 
@@ -691,6 +732,19 @@ export OPENCODE_API_KEY="your-key"   # add to ~/.zshenv.local
 Or skip the plaintext file entirely: `zsh/.zsh-pass-env` fills every variable
 the local file did not set from `pass`, so a
 `pass insert <group>/OPENCODE_API_KEY` is enough.
+
+On macOS the Keychain works the same way: list the variable names in
+`DOTFILES_KEYCHAIN_KEYS` (in `~/.zshenv.local`) and add one item per name:
+
+```bash
+security add-generic-password -U -a "$USER" -s OPENCODE_API_KEY -w
+export DOTFILES_KEYCHAIN_KEYS=(OPENCODE_API_KEY)   # ~/.zshenv.local
+```
+
+`zsh/.zsh-keychain-env` reads them only where the local file and `pass` left a
+variable empty. Both stores are interactive-shell-only by default
+(`DOTFILES_PASS_ENV` / `DOTFILES_KEYCHAIN_ENV` override) so agent-spawned
+`zsh -c` shells stay free.
 
 The gateway's own config is not tracked here; see *Local config*.
 

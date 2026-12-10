@@ -425,8 +425,8 @@ post_install_checks() {
 
     # Ensure .zshenv.local exists (sourced by .zshenv)
     if [[ ! -f "$HOME/.zshenv.local" ]]; then
-        info "creating empty ~/.zshenv.local"
-        touch "$HOME/.zshenv.local"
+        info "creating ~/.zshenv.local from the tracked example"
+        cp "$DOTFILES_REPO/zsh/.zshenv.local.example" "$HOME/.zshenv.local"
     fi
 
     # Validate JSON configs
@@ -591,6 +591,11 @@ main() {
           pass insert <group>/OPENCODE_API_KEY
         zsh/.zsh-pass-env exports any pass entry whose filename is an
         uppercase env name, so the group is yours to choose.
+
+      • On macOS, the login Keychain works too: list the names in
+        DOTFILES_KEYCHAIN_KEYS (in ~/.zshenv.local) and add one item each:
+          security add-generic-password -U -a "$USER" -s OPENCODE_API_KEY -w
+        zsh/.zsh-keychain-env fills only what the other sources left empty.
 
     See ~/dotfiles/AGENTS.md for more details.
     ─────────────────────────────────────────────

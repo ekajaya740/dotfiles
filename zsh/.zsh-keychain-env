@@ -1,0 +1,53 @@
+# ~/.zsh-keychain-env - fill environment secrets from the macOS Keychain.
+# Stowed from the dotfiles repo; sourced by ~/.zshenv after ~/.zsh-pass-env.
+#
+# Precedence: ~/.zshenv.local wins, then `pass` (sourced earlier), then this
+# file. A variable either source already set is never touched, so a host can
+# mix all three per key.
+#
+# The store IS the map, like the pass loader: a generic-password item whose
+# SERVICE is an UPPERCASE shell identifier is exported under that name when the
+# variable is unset or empty. There is no way to enumerate a keychain without
+# per-item access prompts, so the names are listed explicitly instead:
+#
+#   export DOTFILES_KEYCHAIN_KEYS=(OPENCODE_API_KEY DEEPSEEK_API_KEY)  # ~/.zshenv.local
+#
+# Names are not secrets; the values stay in the login keychain:
+#
+#   security add-generic-password -U -a "$USER" -s OPENCODE_API_KEY -w
+#
+# One `security` call per listed name. macOS only; a no-op everywhere else.
+#
+# The load is INTERACTIVE-ONLY by default: first access to an item can raise
+# the keychain's own access prompt, which blocks a non-tty forever, so agent-
+# spawned `zsh -c` shells stay free. Opt in otherwise:
+#
+#   DOTFILES_KEYCHAIN_ENV=always   # load in every shell
+#   DOTFILES_KEYCHAIN_ENV=never    # never load; ~/.zshenv.local and pass only
+#   DOTFILES_KEYCHAIN_ENV=auto     # default: interactive shells only
+#
+# `zsh-keychain-env` forces one load in the current shell, past the gate.
+
+zsh-keychain-env() {
+    emulate -L zsh
+    [[ "$OSTYPE" == darwin* ]] || return 0
+    (( $+commands[security] )) || return 0
+
+    local var value
+    for var in ${=DOTFILES_KEYCHAIN_KEYS}; do
+        # Same guard as the pass loader: never clobber `$home` or a path.
+        [[ "$var" == [A-Z_]* && "$var" != *[^A-Z0-9_]* ]] || continue
+        # Already provided by ~/.zshenv.local or `pass`, which win here.
+        [[ -n "${(P)var}" ]] && continue
+        value="$(command security find-generic-password -s "$var" -w 2>/dev/null)" || continue
+        [[ -n "$value" ]] || continue
+        typeset -gx "$var=$value"
+    done
+    return 0
+}
+
+case "${DOTFILES_KEYCHAIN_ENV:-auto}" in
+    never) ;;
+    always) zsh-keychain-env ;;
+    *) [[ -o interactive ]] && zsh-keychain-env ;;
+esac

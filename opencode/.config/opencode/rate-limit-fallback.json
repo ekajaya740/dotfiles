@@ -1,8 +1,7 @@
 {
   "enabled": true,
   "fallbackModels": [
-    "opencode-go/glm-5.3-flash",
-    "opencode-go/kimi-k3"
+    "opencode-go/deepseek-v4.1-flash"
   ],
   "cooldownMs": 300000,
   "patterns": [

@@ -1,5 +1,5 @@
 {
-  "model": "opencode-go/deepseek-v4.1-flash",
+  "model": "console-ollama-cloud/deepseek-v4.1-flash",
   "plugin": [
     "opencode-rate-limit-fallback",
     "opencode-agent-skills",
@@ -82,5 +82,24 @@
       "enabled": false
     }
   },
-  "small_model": "opencode-go/glm-5.3-flash"
+  "small_model": "console-ollama-cloud/deepseek-v4.1-flash",
+  "provider": {
+    "console-ollama-cloud": {
+      "name": "Ollama Cloud (Console BYOK)",
+      "npm": "@ai-sdk/openai-compatible",
+      "options": {
+        "baseURL": "https://opencode.ai/inference/custom/conn_01M9FEKX3XPHD5V2NK45Z43ABP",
+        "apiKey": "{env:OPENCODE_API_KEY}"
+      },
+      "models": {
+        "deepseek-v4.1-flash": {
+          "name": "DeepSeek V4.1 Flash",
+          "limit": {
+            "context": 1048576,
+            "output": 384000
+          }
+        }
+      }
+    }
+  }
 }

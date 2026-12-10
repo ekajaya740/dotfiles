@@ -1,0 +1,43 @@
+# ~/.zshenv.local.example - reference for the machine-local zsh env file.
+#
+# This template is stowed as ~/.zshenv.local.example; the live file is
+# ~/.zshenv.local (gitignored, sourced first by ~/.zshenv). Copy this over it
+# and edit there:
+#
+#   cp ~/.zshenv.local.example ~/.zshenv.local
+#
+# Everything below is commented out. Uncomment only what this host uses.
+
+# ── Plaintext secrets ───────────────────────────────────────
+# Simplest source; wins over `pass` and the Keychain for the same name.
+# export OPENCODE_API_KEY="your-key"
+# export DEEPSEEK_API_KEY="your-key"
+
+# ── pass ────────────────────────────────────────────────────
+# zsh/.zsh-pass-env exports every pass entry whose FILENAME is an UPPERCASE
+# shell identifier, when the variable is still unset. One insert per key:
+#
+#   pass insert <group>/OPENCODE_API_KEY
+#
+# Interactive shells only by default; override the gate here:
+# export DOTFILES_PASS_ENV=always   # every shell, agents included
+# export DOTFILES_PASS_ENV=never    # never load; plaintext only
+# export DOTFILES_PASS_ENV=auto     # default: interactive shells only
+
+# ── macOS Keychain ──────────────────────────────────────────
+# zsh/.zsh-keychain-env reads one generic-password item per listed NAME
+# (the item's SERVICE is the variable name). Keychains cannot be enumerated
+# without per-item prompts, so names are listed here. Add items with:
+#
+#   security add-generic-password -U -a "$USER" -s OPENCODE_API_KEY -w
+#
+# export DOTFILES_KEYCHAIN_KEYS=(OPENCODE_API_KEY DEEPSEEK_API_KEY)
+#
+# Interactive shells only by default; override the gate here:
+# export DOTFILES_KEYCHAIN_ENV=always   # every shell
+# export DOTFILES_KEYCHAIN_ENV=never    # never load
+# export DOTFILES_KEYCHAIN_ENV=auto     # default: interactive shells only
+
+# ── Precedence ──────────────────────────────────────────────
+# This file wins, then `pass`, then the Keychain. A variable set here is never
+# overwritten by either store.

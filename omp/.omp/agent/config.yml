@@ -1,15 +1,15 @@
 Models:
   - opencode/*
 modelRoles:
-  default: opencode/deepseek-v4.1-flash
-  smol: opencode/glm-5.3-flash
-  tiny: opencode/glm-5.3-flash
-  plan: opencode/deepseek-v4.1-flash
-  commit: opencode/glm-5.3-flash
-  slow: opencode/kimi-k3
-  task: opencode/glm-5.3-flash
-  advisor: opencode/kimi-k3
-  vision: opencode/gemini-4-argon
+  default: console-ollama-cloud/deepseek-v4.1-flash
+  smol: console-ollama-cloud/deepseek-v4.1-flash
+  tiny: console-ollama-cloud/deepseek-v4.1-flash
+  plan: console-ollama-cloud/deepseek-v4.1-flash
+  commit: console-ollama-cloud/deepseek-v4.1-flash
+  slow: console-ollama-cloud/deepseek-v4.1-flash
+  task: console-ollama-cloud/deepseek-v4.1-flash
+  advisor: console-ollama-cloud/deepseek-v4.1-flash
+  vision: console-ollama-cloud/deepseek-v4.1-flash
 defaultThinkingLevel: auto
 steeringMode: one-at-a-time
 followUpMode: one-at-a-time
@@ -25,7 +25,13 @@ retry:
   networkOnly: true
   maxRetries: 3
   baseDelayMs: 2000
-  fallbackChains: {}
+  modelFallback: true
+  # Primary is the Ollama Cloud Console connection; when a request exhausts its
+  # retries, swap the provider and keep the model id: deepseek-v4.1-flash is
+  # declared by both, so this lands on OpenCode Go.
+  fallbackChains:
+    "console-ollama-cloud/*":
+      - "opencode/*"
 async:
   enabled: false
 skills:

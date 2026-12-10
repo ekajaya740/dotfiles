@@ -30,6 +30,7 @@ top-level directory.
 - `vim/.vimrc`, `vim/.vim/` -> `~/.vimrc`, `~/.vim`
 - `tmux/.tmux.conf` -> `~/.tmux.conf`
 - `zsh/.zshenv` -> `~/.zshenv`
+- `zsh/.zshenv.local.example` -> `~/.zshenv.local.example` (reference for the gitignored `~/.zshenv.local`; `bootstrap.sh` seeds a missing local file from it)
 - `zsh/.zprofile` -> `~/.zprofile`
 - `zsh/.zshrc` -> `~/.zshrc`
 - `zsh/.p10k.zsh` -> `~/.p10k.zsh` (placeholder, run `p10k configure` to generate)

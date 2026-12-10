@@ -10,6 +10,11 @@
 # DOTFILES_PASS_ENV override), so agent-spawned `zsh -c` shells stay free.
 [[ -r "$HOME/.zsh-pass-env" ]] && source "$HOME/.zsh-pass-env"
 
+# Store-backed secrets from the macOS Keychain, filling only variables the two
+# sources above left empty (names come from DOTFILES_KEYCHAIN_KEYS). macOS only,
+# interactive-only by default (see the file).
+[[ -r "$HOME/.zsh-keychain-env" ]] && source "$HOME/.zsh-keychain-env"
+
 # XDG Base Directory Specification
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"

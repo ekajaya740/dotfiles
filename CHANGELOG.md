@@ -12,15 +12,21 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- **Every harness now runs on OpenCode Go; the OrcaRouter and 9router configs
-  are gone.** omp's `modelRoles` and `models.yml` provider, OpenCode's
-  `model`/`small_model`, the per-agent models in `oh-my-openagent.json`, the
-  rate-limit fallbacks and Pi's model declarations all point at the BYOK
-  endpoint `https://opencode.ai/inference/go/openai/v1`, keyed from
-  `OPENCODE_API_KEY`. DeepSeek V4.1 Flash is the default/plan model, GLM 5.3
-  Flash the cheap slots, Kimi K3 slow/advisor and Gemini 4 Argon the vision
-  fallback. OpenCode itself uses the built-in `opencode-go` provider, so no
-  custom provider block is tracked there.
+- **Every harness rides the Ollama Cloud Console connection first; the
+  OrcaRouter and 9router configs are gone.** omp's `modelRoles` and
+  `models.yml` providers, OpenCode's `model`/`small_model` and its `provider`
+  block, the per-agent models in `oh-my-openagent.json`, the rate-limit fallback
+  and Pi's model declarations all use the Console connection
+  `https://opencode.ai/inference/custom/conn_...`, keyed from
+  `OPENCODE_API_KEY`; Console stores the Ollama credential. OpenCode Go
+  (`https://opencode.ai/inference/go/openai/v1`) is the wired fallback: omp's
+  `retry.fallbackChains` maps `console-ollama-cloud/*` to `opencode/*`, and
+  OpenCode's rate-limit plugin uses `opencode-go/deepseek-v4.1-flash`.
+- **All omp roles point at `console-ollama-cloud/deepseek-v4.1-flash`.** The
+  workspace returns `403 Model access is disabled` for GLM 5.3 Flash and Kimi
+  K3, so every `modelRoles` slot (including the vision fallback) and OpenCode's
+  `model`/`small_model` use the one model the connection serves and the account
+  can call. `scripts/validate.sh` pins every role, not just `smol`/`tiny`, to it.
 - **The 9router/OrcaRouter model catalogs are removed** from `models.yml`,
   `opencode.json` and `pi/.pi/agent/models.json`; ids are the provider's flat
   names, and windows, prices and modalities follow the provider metadata OpenCode
@@ -41,6 +47,22 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   interactive shells by default (`DOTFILES_PASS_ENV` overrides). `gpg` is
   called with `--batch --pinentry-mode error` so a locked keyring fails in
   milliseconds instead of blocking every shell.
+- **Secrets can also come from the macOS Keychain.** `zsh/.zsh-keychain-env`
+  (sourced after `pass`) exports one Keychain generic-password item per name in
+  `DOTFILES_KEYCHAIN_KEYS`, skipping any variable the local file or `pass`
+  already set. Keychains cannot be enumerated without per-item access prompts,
+  so the names are listed rather than discovered. macOS only; interactive-only
+  by default (`DOTFILES_KEYCHAIN_ENV` overrides).
+- **Console BYOK reaches omp and pi.** A provider connection for Ollama Cloud,
+  served by the OpenCode Console at
+  `https://opencode.ai/inference/custom/conn_...`, is declared as
+  `console-ollama-cloud` in `omp/.omp/agent/models.yml` and
+  `pi/.pi/agent/models.json` with its nine enabled chat models. The gateway
+  holds the provider key, so both harnesses authenticate with
+  `OPENCODE_API_KEY` alone; model defaults stay on `opencode-go`. The name
+  avoids omp's built-in `ollama-cloud` provider, whose catalog a `models.yml`
+  override would otherwise redirect wholesale. The connection's decision model
+  is omitted, and cost blocks are zero because Console prices are estimates.
 - **A per-host local-config pointer.** `local-config.example.md` is the tracked
   template; a host copies it to `~/local-config.md` and links it in as
   `local-config.local` (gitignored). `scripts/validate.sh` rejects a pointer
