@@ -13,8 +13,9 @@
 # Cost control is why this file exists instead of a bare loop:
 #   `pass` shells out to gpg, and a LOCKED gpg-agent blocks on pinentry - 60s+
 #   in a terminal, forever in a non-tty. Measured on Arch: the same call with
-#   `--batch --pinentry-mode error` fails in 13ms. Every call here uses that,
-#   and the first failure aborts the load rather than retrying per variable.
+#   `--batch --pinentry-mode error` fails in 13ms. Non-interactive loads
+#   therefore use that mode; interactive shells let pinentry ask once, which is
+#   what a cold cache needs after a reboot.
 #
 # Because of that, the load is INTERACTIVE-ONLY by default, so the many
 # `zsh -c` shells a coding agent spawns stay free. Opt in otherwise:
@@ -45,10 +46,16 @@ zsh-pass-env() {
         [[ -n "${(P)var}" ]] && continue
         relative="${entry#$store/}"
         relative="${relative%.gpg}"   # pass appends .gpg itself; keep the path
-        # --batch + error mode is the whole latency story; see the header.
-        value="$(PASSWORD_STORE_GPG_OPTS='--batch --pinentry-mode error' \
-                 command pass show "$relative" 2>/dev/null | head -n 1)" || return 0
-        [[ -n "$value" ]] || return 0
+        # Interactive shells may prompt once; everything else fails fast with
+        # --batch + error mode, so an agent's `zsh -c` never blocks on pinentry.
+        if [[ -o interactive ]]; then
+            value="$(command pass show "$relative" 2>/dev/null | head -n 1)"
+        else
+            value="$(PASSWORD_STORE_GPG_OPTS='--batch --pinentry-mode error' \
+                     command pass show "$relative" 2>/dev/null | head -n 1)"
+        fi
+        # One undecryptable entry must not hide the rest of the store.
+        [[ -n "$value" ]] || continue
         typeset -gx "$var=$value"
     done
     return 0
