@@ -60,6 +60,8 @@ cd "$DOTFILES"
 # with bootstrap.sh and the CI validator so the three cannot drift apart.
 # shellcheck source=scripts/packages.sh
 source "$DOTFILES/scripts/packages.sh"
+# shellcheck source=scripts/rtk.sh
+source "$DOTFILES/scripts/rtk.sh"
 
 # Which packages this run should touch.
 if $SELECT_ALL || [[ ${#SELECTION[@]} -eq 0 ]]; then
@@ -116,6 +118,13 @@ fi
 if [[ -f "$DOTFILES/claude/install.sh" ]]; then
     bash "$DOTFILES/claude/install.sh" >/dev/null 2>&1 && echo "OK: claude MCP servers merged" || echo "WARN: claude MCP merge failed"
 fi
+
+# rtk: the binary every harness hook shells out to, and the extension files it
+# ships. A pull can bump the binary; refreshing rewrites the tracked copies in
+# omp/, pi/ and opencode/ through their symlinks, so the change shows up as a
+# dotfiles diff instead of drifting silently. Same helper as bootstrap.sh.
+install_rtk
+refresh_rtk_harnesses
 
 
 echo "sync complete: $(date)"

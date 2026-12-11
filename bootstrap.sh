@@ -392,26 +392,6 @@ setup_mise() {
     fi
 }
 
-# ── rtk (token-cutting CLI proxy) ───────────────────────────
-# Installed through rtk's own installer, never a hand-copied release asset: the
-# script resolves the latest tag, verifies the SHA-256 and writes ~/.local/bin,
-# which is also how a later upgrade is meant to happen. `rtk` has no
-# self-update command, so re-running this with DOTFILES_RTK_UPDATE=1 is the
-# upgrade path. The harness hooks it rewrites Bash calls with are refreshed in
-# setup_machine_specific.
-install_rtk() {
-    if has_cmd rtk && [[ "${DOTFILES_RTK_UPDATE:-0}" != "1" ]]; then
-        ok "rtk already installed ($(rtk --version 2>/dev/null | awk '{print $2}'))"
-        return 0
-    fi
-    info "installing rtk with its own installer"
-    if curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh; then
-        ok "rtk $(rtk --version 2>/dev/null | awk '{print $2}') installed"
-    else
-        warn "rtk install failed; agent hooks stay inert until the binary exists"
-    fi
-}
-
 # ── neovim post-install ──────────────────────────────────────
 setup_neovim() {
     # lazy.nvim auto-installs plugins on first launch
@@ -432,27 +412,9 @@ setup_machine_specific() {
     # Config that lives outside this repo (a service on one host, an app's own
     # settings tree) is named in LOCAL-CONFIG.md, not linked into the tree.
 
-    # RTK ships the harness extension files itself, so refresh the ones this
-    # repo tracks after an install or a pull. They are symlinks into the stow
-    # packages (omp, pi, opencode), so an upstream change lands in git status
-    # instead of silently diverging from the tracked copy. --auto-patch approves
-    # overwriting the stock file; Codex rejects that flag, and its hooks.json is
-    # machine-local, so it is left alone here.
-    if has_cmd rtk; then
-        local agent
-        for agent in omp pi; do
-            if rtk init --agent "$agent" --global --auto-patch >/dev/null 2>&1; then
-                ok "rtk $agent extension synced"
-            else
-                warn "rtk $agent extension not synced"
-            fi
-        done
-        if rtk init --opencode --global --auto-patch >/dev/null 2>&1; then
-            ok "rtk opencode plugin synced"
-        else
-            warn "rtk opencode plugin not synced"
-        fi
-    fi
+    # RTK ships the harness extension files itself; refresh the tracked ones so
+    # a pulled tree matches the installed binary (see scripts/rtk.sh).
+    refresh_rtk_harnesses
 
     ok "Machine-specific config applied"
 
@@ -519,6 +481,8 @@ main() {
 
     # Package lists and helpers now that the repo exists.
     load_packages
+    # shellcheck source=scripts/rtk.sh
+    source "$DOTFILES_REPO/scripts/rtk.sh"
 
     if ! $SKIP_DEPS; then
         # 2. Install GNU Stow (prerequisite for everything else)

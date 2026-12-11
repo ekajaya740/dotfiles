@@ -16,8 +16,8 @@ This document provides guidelines for AI agents and automation tools working wit
 ├── zsh/.zshenv .zprofile .zshrc .p10k.zsh → ~/.zshenv, ~/.zprofile, ~/.zshrc, ~/.p10k.zsh
 ├── vim/.vimrc, vim/.vim/       → ~/.vimrc, ~/.vim
 ├── opencode/.config/opencode/  → ~/.config/opencode/
-├── omp/.omp/agent/             → ~/.omp/agent (config + models only; --no-folding)
-├── pi/.pi/agent/               → ~/.pi/agent (mcp.json + models.json; --no-folding)
+├── omp/.omp/agent/             → ~/.omp/agent (config, models, mcp, extensions/rtk.ts; --no-folding)
+├── pi/.pi/agent/               → ~/.pi/agent (mcp.json, models.json, extensions/rtk.ts; --no-folding)
 ├── omarchy/.config/hypr/       → ~/.config/hypr (Hyprland/Omarchy; Arch-only, stow manually)
 ├── claude/.claude/             → ~/.claude (deployed by claude/install.sh, NOT stowed)
 ├── LOCAL-CONFIG.md             → tracked note: what lives outside the repo, and how to promote it
@@ -25,6 +25,7 @@ This document provides guidelines for AI agents and automation tools working wit
 ├── hypr-lua/omarchy4/          → no config; Omarchy 4 Lua port (not stowed)
 ├── .stowrc                     → stow defaults for every run from here (ignores .DS_Store)
 ├── scripts/validate.sh         → the check suite; CI runs this exact script
+├── scripts/rtk.sh              → rtk install + harness-file refresh, shared by both installers
 ├── scripts/release_dotfiles.py → tags CHANGELOG.md versions (see CI and Releases)
 ├── CHANGELOG.md                → drives releases; newest version first
 └── .github/workflows/          → validate.yml + release.yml
@@ -343,6 +344,7 @@ cd ~/dotfiles && stow <package>
 - `omp/.omp/agent/config.yml` → `~/.omp/agent/config.yml` (settings, model roles)
 - `omp/.omp/agent/models.yml` → `~/.omp/agent/models.yml` (custom providers & models)
 - `omp/.omp/agent/mcp.json` → `~/.omp/agent/mcp.json` (MCP servers)
+- `omp/.omp/agent/extensions/rtk.ts` → `~/.omp/agent/extensions/rtk.ts` (RTK command rewrite; written by `rtk init`, refreshed by `refresh_rtk_harnesses`)
 
 ### NOT Managed (machine-local state)
 
@@ -672,6 +674,10 @@ in `models-store.json` beside it, so a symlink is safe. A plugin whose package
 disappears upstream must be dropped from `settings.json`'s `packages` list - a
 dead entry aborts every `pi` invocation with
 `Cannot find module .../extensions/<name>`.
+
+`pi/.pi/agent/extensions/rtk.ts` is the RTK extension (same stock file as OMP,
+written by `rtk init --agent pi --global` and refreshed by
+`refresh_rtk_harnesses` in `scripts/rtk.sh`).
 
 `--no-folding` is required, not cosmetic: `~/.pi/agent` also holds `auth.json`,
 `sessions/` and `npm/`, so a plain `stow pi` on a host without an existing
