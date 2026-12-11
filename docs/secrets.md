@@ -58,6 +58,21 @@ security add-generic-password -U -a "$USER" -s OPENCODE_API_KEY -w
 export DOTFILES_KEYCHAIN_KEYS=(OPENCODE_API_KEY DEEPSEEK_API_KEY)
 ```
 
+Pass `-T /usr/bin/security` to pin the `security` binary in the item's ACL.
+It is belt-and-suspenders, not a requirement: the app that creates an item is
+trusted to read it without warning, so an item created by
+`security add-generic-password` is already readable from a non-interactive
+shell. `-T` makes that explicit so the item keeps working if its ACL was
+written by another app (Keychain Access, a browser) — where the first read from
+a `zsh -c` with no tty could otherwise block on an access prompt with nothing
+to answer it.
+
+To move every `export NAME=value` line of `~/.zshenv.local` at once, use
+[`../scripts/keychain-migrate.sh`](../scripts/keychain-migrate.sh). It inserts
+one item per name (skipping names already in the Keychain), verifies each value
+round-trips, and rewrites the file to keep only non-secret lines plus
+`DOTFILES_KEYCHAIN_KEYS`. Values are never printed.
+
 Gate, same shape as `pass`:
 
 ```bash
@@ -69,6 +84,13 @@ export DOTFILES_KEYCHAIN_ENV=auto     # default: interactive shells only
 Force a load: `zsh-keychain-env`. The loader is a no-op when `OSTYPE` is not
 `darwin*` or `security` is missing, so it is safe in the stowed zsh package on
 Linux.
+
+A host that wants the store in every shell, agents included, sets the gate as a
+default rather than a plain value, so an environment override still wins:
+
+```bash
+: "${DOTFILES_KEYCHAIN_ENV:=always}"
+```
 
 ## Moving a key out of `~/.zshenv.local`
 
