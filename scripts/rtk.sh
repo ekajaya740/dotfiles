@@ -37,8 +37,9 @@ install_rtk() {
 }
 
 # refresh_rtk_harnesses — rewrite the tracked extension files from the installed
-# binary. Codex rejects --auto-patch and keeps hooks.json machine-local, so it is
-# not refreshed here; Claude reads its hook from the tracked settings template.
+# binary. Only omp, pi and opencode carry a file this repo tracks; Claude reads
+# its hook from the settings template instead, and cursor/hermes keep their hook
+# config machine-local, so neither is refreshed here.
 refresh_rtk_harnesses() {
     if ! command -v rtk >/dev/null 2>&1; then
         _rtk_warn "rtk missing; harness extensions not refreshed"
