@@ -354,16 +354,31 @@ setup_mise() {
         eval "$("$mise_bin" activate bash --shims)"
     fi
 
+    # Bun global installs (oh-my-pi) must land under ~/.bun so the PATH entry
+    # in zsh finds them; bun otherwise writes its global bin to ~/.cache/.bun.
+    export BUN_INSTALL="${BUN_INSTALL:-$HOME/.bun}"
+
     # Install dev tools via mise. They are pinned deliberately so a toolchain
     # bump is a reviewable diff rather than an overnight surprise.
-    info "installing node, yarn, make, neovim, vim, opencode, pi via mise"
+    info "installing node, yarn, pnpm, bun, go, claude, make, neovim, vim, pi via mise"
     mise use -g \
         node@lts \
         yarn@latest \
+        pnpm@12.29.0 \
+        bun@1.4.5 \
+        go@1.26 \
+        claude@2.1.339 \
         make@latest \
         neovim@stable \
         vim@latest \
         pi@latest
+
+    # Project .nvmrc/.ruby-version/.python-version files resolve through mise,
+    # so nvm/rbenv/pyenv are not needed.
+    mise settings set not_found_auto_install true
+    for tool in node ruby python; do
+        mise settings add idiomatic_version_file_enable_tools "$tool"
+    done
 
     ok "mise tools installed"
 
@@ -488,10 +503,6 @@ main() {
                     tmux zsh \
                     ripgrep fd shellcheck jq \
                     fzf lazygit
-                if ! has_cmd bun; then
-                    info "installing Bun"
-                    curl -fsSL https://bun.sh/install | bash
-                fi
                 setup_macos_extras
                 ;;
             arch)
@@ -499,10 +510,6 @@ main() {
                     tmux zsh \
                     ripgrep fd shellcheck jq \
                     fzf lazygit
-                # Bun from AUR
-                if ! has_cmd bun; then
-                    install_packages bun-bin 2>/dev/null || warn "bun-bin not found in AUR; install manually"
-                fi
                 setup_arch_extras
                 ;;
             debian)
@@ -511,10 +518,6 @@ main() {
                     ripgrep fd-find shellcheck jq \
 
                     fzf lazygit
-                if ! has_cmd bun; then
-                    info "installing Bun"
-                    curl -fsSL https://bun.sh/install | bash
-                fi
                 setup_debian_extras
                 ;;
         esac

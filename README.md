@@ -82,8 +82,8 @@ subset never unlinks the packages you left out.
 ### Required
 
 - `git`, `stow`, `tmux`, `zsh`
-- `mise` (runtime version manager — installs `node`, `yarn`, `make`, `neovim`, `vim`, `opencode`, `pi` automatically via `bootstrap.sh`)
-- `bun` (OpenCode MCP commands use `bunx`; ≥ 1.3.7 required by oh-my-pi)
+- `mise` (runtime version manager — installs `node`, `yarn`, `pnpm`, `bun`, `go`, `claude`, `make`, `neovim`, `vim`, `pi` automatically via `bootstrap.sh`)
+- `bun` (installed by mise; required by oh-my-pi)
 - `jq` and `tidy` (`rest.nvim` formatters)
 
 ### Managed by mise (installed by `bootstrap.sh`)
@@ -92,6 +92,10 @@ These are installed automatically via `mise use -g`:
 
 - `node` (LTS) — includes `npm`
 - `yarn` — used by some Neovim plugin installers
+- `pnpm` — package manager
+- `bun` — runtime and installer for oh-my-pi
+- `go` (1.26) — Go toolchain
+- `claude` — Claude Code CLI
 - `make` — required by `telescope-fzf-native`
 - `neovim` (stable) — editor
 - `vim` (latest) — editor
@@ -152,26 +156,25 @@ bash bootstrap.sh
 
 ```bash
 curl https://mise.run | sh
-mise use -g node@lts yarn@latest make@latest neovim@stable vim@latest opencode@latest pi@latest
+mise use -g node@lts yarn@latest pnpm@12.29.0 bun@1.4.5 go@1.26 claude@2.1.339 make@latest neovim@stable vim@latest pi@latest
 ```
 
 #### macOS (Homebrew)
 
 ```bash
 xcode-select --install
-brew tap oven-sh/bun
-brew install git stow tmux zsh bun jq tidy-html5 ripgrep fd fzf tree-sitter lua-language-server stylua shellcheck shfmt graphviz chafa
+brew install git stow tmux zsh jq tidy-html5 ripgrep fd fzf tree-sitter lua-language-server stylua shellcheck shfmt graphviz chafa
 brew install powerlevel10k
-# If not using mise for neovim/vim/node/yarn/make/opencode:
-# brew install neovim vim node yarn make
+# If not using mise for neovim/vim/node/yarn/pnpm/bun/make:
+# brew install neovim vim node yarn make bun
 ```
 
 #### Arch Linux (pacman)
 
 ```bash
-sudo pacman -S --needed git stow tmux zsh bun base-devel jq tidy ripgrep fd fzf tree-sitter lua-language-server stylua shellcheck shfmt graphviz chafa xclip wl-clipboard
-# If not using mise for neovim/vim/node/yarn/make/opencode:
-# sudo pacman -S --needed neovim vim nodejs npm yarn make
+sudo pacman -S --needed git stow tmux zsh base-devel jq tidy ripgrep fd fzf tree-sitter lua-language-server stylua shellcheck shfmt graphviz chafa xclip wl-clipboard
+# If not using mise for neovim/vim/node/yarn/pnpm/bun/make:
+# sudo pacman -S --needed neovim vim nodejs npm yarn make bun
 ```
 
 ### Arch Linux (yay)
@@ -179,11 +182,9 @@ sudo pacman -S --needed git stow tmux zsh bun base-devel jq tidy ripgrep fd fzf 
 Use this if you prefer a single command through AUR helper flow, or if a package is temporarily missing in official repos.
 
 ```bash
-yay -S --needed git stow tmux zsh bun base-devel jq tidy ripgrep fd fzf tree-sitter lua-language-server stylua shellcheck shfmt graphviz chafa xclip wl-clipboard
-# fallback if bun is unavailable from current repos:
-# yay -S --needed bun-bin
-# If not using mise for neovim/vim/node/yarn/make/opencode:
-# yay -S --needed neovim vim nodejs npm yarn make
+yay -S --needed git stow tmux zsh base-devel jq tidy ripgrep fd fzf tree-sitter lua-language-server stylua shellcheck shfmt graphviz chafa xclip wl-clipboard
+# If not using mise for neovim/vim/node/yarn/pnpm/bun/make:
+# yay -S --needed neovim vim nodejs npm yarn make bun-bin
 # Powerlevel10k (AUR)
 yay -S --needed zsh-theme-powerlevel10k-git
 ```
@@ -240,7 +241,7 @@ stow --no-folding omp pi
 
 ```bash
 curl https://mise.run | sh
-mise use -g node@lts yarn@latest make@latest neovim@stable vim@latest opencode@latest pi@latest
+mise use -g node@lts yarn@latest pnpm@12.29.0 bun@1.4.5 go@1.26 claude@2.1.339 make@latest neovim@stable vim@latest pi@latest
 ```
 
 ### 5) Install oh-my-pi (omp)

@@ -170,7 +170,8 @@ eval "$(mise activate zsh)" 2>/dev/null || true
 
 export PATH="$HOME/.local/bin:$PATH"
 
-# Bun
+# Bun (global installs; keep bun's bin out of the XDG cache)
+export BUN_INSTALL="${BUN_INSTALL:-$HOME/.bun}"
 export PATH="$HOME/.bun/bin:$PATH"
 
 # Docker alias (Apple container)
