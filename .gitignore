@@ -49,8 +49,6 @@ omp/.omp/gpu_cache.json
 omp/.omp/logs/
 omp/.omp/natives/
 
-# Nested clone of the rtk-extension repo (own git history)
-omp/omp-rtk-extension/
 
 # Claude Code (claude/ is a stow package): track only the config Claude reads.
 # Auth, transcripts, caches, plugins and skills under ~/.claude are
