@@ -14,6 +14,7 @@ model catalog (Claude Code is the exception — it keeps Anthropic's own API):
 - **oh-my-pi (OMP)** - AI coding agent for the terminal (`omp` CLI), with OpenCode Go model roles. It is also the ACP hub: Claude Code and any future Codex/Antigravity ACP adapter are registered as omp providers from `omp/.omp/agent/extensions/acp/agents.json` (see [AGENTS.md](./AGENTS.md#acp-agents))
 - **Pi** - playground harness; its only tracked config is the RTK extension. The throughput plugin (`npm:omp-throughput`) is machine-local app state, not tracked
 - **Claude Code** - stays on Anthropic's own API (no `ANTHROPIC_BASE_URL`). No plugin is wired from this repo: `jev-router`, which asked TypeSafe Jev (via OrcaRouter SystemOne) which agent and model a subagent call needed, went with the broken jev CLI (see [AGENTS.md](./AGENTS.md))
+- **DeepSeek Harness (dsh)** - desktop app per platform (community Tauri AppImage on Linux, official Apple Silicon dmg on macOS) plus the tracked `desktop`/`web` profile config; Console/Ollama Cloud route (see [AGENTS.md](./AGENTS.md#deepseek-harness-dsh))
 - **GenOffice** - desktop document suite whose in-app agent and `genoffice mcp` server use the same gateway model (OpenCode Go) (machine-local settings; see [AGENTS.md](./AGENTS.md))
 
 ## Repository Layout
@@ -62,6 +63,9 @@ subset never unlinks the packages you left out.
 
 - `claude/.claude/settings.json` -> merged into `~/.claude/settings.json` by `claude/install.sh` (plugin and marketplace enablement; no model keys, no status line)
 - `claude/.claude/mcp.json.template` -> merged into `~/.claude.json` by `claude/install.sh` (user-scope MCP servers)
+- `dsh/.dsh/profiles/{desktop,web}/cordis.patch.yml` -> copied into `~/.dsh/profiles/` by `dsh/install.sh` (dsh's atomic writes would sever a stow symlink)
+- `dsh/.config/dsh/env.example` -> `~/.config/dsh/env.example` by `dsh/install.sh`; the live `~/.config/dsh/env` stays machine-local
+- dsh desktop app -> community Tauri AppImage (pinned, sha256-verified) on Linux, official Apple Silicon dmg on macOS, installed by `dsh/install.sh`
 - `LOCAL-CONFIG.md` -> tracked note listing config that lives outside this repo, with where each piece lives and how to promote it; reasoning in [docs/local-config.md](./docs/local-config.md)
 - `docs/secrets.md` -> how the shell reaches a secret: precedence, `pass` and macOS Keychain naming rules, moving a key off `~/.zshenv.local`, verification, troubleshooting
 - `local-config.example.md` -> template for a per-host, gitignored `local-config.local` symlink to `~/local-config.md` — that host's own promotion backlog (see *Local config* in [AGENTS.md](./AGENTS.md))

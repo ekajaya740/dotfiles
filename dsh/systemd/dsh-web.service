@@ -1,0 +1,41 @@
+# dsh-web.service — DeepSeek Harness web daemon.
+#
+# Deployed by dsh/install.sh (not stowed); no secrets live here. Provider keys
+# come from ~/.config/dsh/env (EnvironmentFile, mode 600, machine-local).
+#
+# The daemon is the harness core itself: it serves the web UI, the JSON API and
+# the WebSocket streams on 127.0.0.1:3080. It prints a per-boot token URL:
+#
+#   journalctl --user -u dsh-web -n 20 | grep token
+#
+# Open that URL once in the browser; it exchanges the token for a signed
+# session cookie whose secret lives in ~/.dsh/.credentials.yaml, so the cookie
+# survives daemon restarts until it expires (30-day maximum). Reopen the token
+# URL only after that. `dsh-web-url` (installed next to this unit) prints it.
+#
+# The unit does not force a permission mode. To skip tool approvals, set
+# DSH_PERMISSION_MODE=danger-full-access in ~/.config/dsh/env (machine-local,
+# never tracked) — never in this file.
+#
+# The Tauri desktop app spawns and supervises its own core on its preferred
+# port; if this daemon owns 3080, the app falls back to a higher port. Both
+# cores use the same ~/.dsh data root, so prefer running one at a time. Enable
+# this unit only when the browser/remote web UI should own the port.
+#
+# The CLI is the pin from scripts/packages.sh's bootstrap (mise), not the
+# desktop app's ephemeral AppImage shim.
+[Unit]
+Description=DeepSeek Harness web UI (loopback)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/dsh/env
+ExecStart=%h/.local/share/mise/shims/dsh web --port 3080 --no-open
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

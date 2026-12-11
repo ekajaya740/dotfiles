@@ -371,7 +371,8 @@ setup_mise() {
         make@latest \
         neovim@stable \
         vim@latest \
-        pi@latest
+        pi@latest \
+        npm:@deepseek-ai/dsh@0.2.2-rc.5
 
     # Project .nvmrc/.ruby-version/.python-version files resolve through mise,
     # so nvm/rbenv/pyenv are not needed.
@@ -421,6 +422,12 @@ setup_machine_specific() {
     # holds OAuth tokens and project state, so it is merged (not stowed).
     if [[ -f "$DOTFILES_REPO/claude/install.sh" ]]; then
         bash "$DOTFILES_REPO/claude/install.sh" || warn "claude MCP merge had errors (non-fatal)"
+    fi
+
+    # DeepSeek Harness: desktop app per platform + the tracked profile config.
+    # Copied, not stowed (dsh's atomic writes would sever a symlink).
+    if [[ -f "$DOTFILES_REPO/dsh/install.sh" ]]; then
+        bash "$DOTFILES_REPO/dsh/install.sh" || warn "dsh install had errors (non-fatal)"
     fi
 
     # Config that lives outside this repo (a service on one host, an app's own

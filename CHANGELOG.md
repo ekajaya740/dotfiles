@@ -8,6 +8,32 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.15.0] - 2026-12-11
+
+### Added
+
+- **DeepSeek Harness is tracked again, as a deployed package.** `dsh/` ships
+  the profile config for the `desktop` profile (the Tauri and official desktop
+  apps) and the `web` profile (`dsh web`), plus `dsh/install.sh`, which installs
+  the desktop app per platform: the community Tauri AppImage on Linux (pinned
+  `0.35.3`, sha256-verified, launcher that sources `~/.config/dsh/env`) and the
+  official Apple Silicon `.dmg` on macOS. Config is copied, never symlinked:
+  dsh writes `cordis.patch.yml` with an atomic rename, which would sever a stow
+  link.
+- **The browser daemon is tracked too.** `dsh/systemd/dsh-web.service` runs the
+  mise-pinned CLI (`npm:@deepseek-ai/dsh@0.2.2-rc.5`) on 3080 with the `web`
+  profile; `install.sh` deploys it but does not enable it, and
+  `dsh/bin/dsh-web-url` prints the per-boot token URL. The unit and the desktop
+  app share `~/.dsh`, so run one at a time.
+
+### Changed
+
+- **dsh rides the Console/Ollama Cloud connection like every other harness.**
+  Both profiles declare `console-ollama-cloud` through `llm-pi-ai`
+  (`deepseek-v4.1-flash`, `max` reasoning, `OPENCODE_API_KEY`) instead of the
+  retired OrcaRouter route; the shared endpoint comes from
+  `omp/.omp/agent/models.yml`.
+
 ## [1.14.0] - 2026-12-10
 
 ### Changed

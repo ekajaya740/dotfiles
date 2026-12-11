@@ -19,6 +19,7 @@ This document provides guidelines for AI agents and automation tools working wit
 ├── pi/.pi/agent/               → ~/.pi/agent (mcp.json, models.json, extensions/rtk.ts; --no-folding)
 ├── omarchy/.config/hypr/       → ~/.config/hypr (Hyprland/Omarchy; Arch-only, stow manually)
 ├── claude/.claude/             → ~/.claude (deployed by claude/install.sh, NOT stowed)
+├── dsh/                        → DeepSeek Harness config + desktop install.sh (NOT stowed)
 ├── LOCAL-CONFIG.md             → tracked note: what lives outside the repo, and how to promote it
 ├── local-config.example.md     → template for the per-host pointer (local-config.local, gitignored)
 ├── hypr-lua/omarchy4/          → no config; Omarchy 4 Lua port (not stowed)
@@ -39,7 +40,7 @@ different sync rules and different failure modes.
 |----------|----------|------------|-----------|
 | **Agent harness** (stowed) | `omp`, `pi` | Config for an AI coding/chat harness | Stow the *config only*. The harness's own state (sessions, DBs, plugins, caches) stays machine-local — see each section below. |
 | **Other** (stowed) | `nvim`, `tmux`, `zsh`, `vim`, `omarchy` | Editor, multiplexer, shell, WM | Straight stow; these own their whole config dir. |
-| **Deployed / not stowed** | `claude`, `hypr-lua` | Installer scripts, unshipped ports | Never stowed. Run the package's own script (`claude/install.sh`). |
+| **Deployed / not stowed** | `claude`, `hypr-lua`, `dsh` | Installer scripts, unshipped ports | Never stowed. Run the package's own script (`claude/install.sh`, `dsh/install.sh`). |
 
 `omarchy` is stowed by hand on Arch/Omarchy hosts only — it is deliberately
 absent from `ALL_PACKAGES` in `scripts/packages.sh`, because `~/.config/hypr` is
@@ -671,6 +672,59 @@ machine-local: `npm:omp-throughput`, listed under `packages` in
 `auth.json`, `sessions/` and `npm/`, so a plain `stow pi` on a host without an
 existing `~/.pi/agent` folds the directory into one symlink and Pi writes that
 state into this repo. `pi` is in `STOW_NO_FOLDING`.
+
+## DeepSeek Harness (dsh)
+
+DeepSeek's agent, `dsh`. The package is tracked here but **not stowed**: dsh
+rewrites `~/.dsh/profiles/<name>/cordis.patch.yml` with an atomic rename, which
+replaces a symlink instead of writing through it, so `dsh/install.sh` copies the
+config and installs the desktop app.
+
+DeepSeek ships a desktop app for macOS (Apple Silicon) and Windows only, so the
+desktop app is per platform:
+
+- **Linux**: the community Tauri build
+  (`dsh-tauri/deepseek-harness-desktop`), pinned AppImage `0.35.3`,
+  sha256-verified by the script. It lands in
+  `~/.local/opt/deepseek-harness-desktop/`; the script writes the launcher
+  `~/.local/bin/deepseek-harness-desktop` (sources `~/.config/dsh/env`) and the
+  desktop entry. Third-party code with agent access.
+- **macOS**: the official `.dmg` from
+  <https://www.deepseek.com/en/download/>, copied into `/Applications`. No Intel
+  or Linux desktop build exists.
+
+Tracked config, copied by the script:
+
+- `dsh/.dsh/profiles/desktop/cordis.patch.yml` → `~/.dsh/profiles/desktop/`
+  (the desktop apps boot the `desktop` profile)
+- `dsh/.dsh/profiles/web/cordis.patch.yml` → `~/.dsh/profiles/web/` (`dsh web`)
+- `dsh/.config/dsh/env.example` → `~/.config/dsh/env.example` (the live
+  `~/.config/dsh/env` is machine-local, mode 600, never tracked)
+
+Both profiles use the same connection every harness here uses:
+Console/Ollama Cloud through `llm-pi-ai`, `deepseek-v4.1-flash` at `max`
+reasoning, keyed by `OPENCODE_API_KEY`. The live env file supplies that key to
+desktop launches on Linux; the zsh pass loader supplies it in a terminal.
+
+```sh
+./dsh/install.sh --check    # what would change
+./dsh/install.sh            # install app if missing, deploy config if absent
+./dsh/install.sh --update   # re-download app, replace config (backs up first)
+```
+
+On Linux, keep XWayland enabled for the app (`force_xwayland`) and its CLI PATH
+integration off (`cli_link_enabled`): XWayland is the app's documented Linux
+rendering remedy (the onboarding page overlapped without it), and its PATH
+blocks would dirty the stowed `~/.zshrc`. See `dsh/README.md`.
+
+The package also tracks a browser daemon: `dsh/systemd/dsh-web.service` runs
+the mise-pinned CLI (`npm:@deepseek-ai/dsh@0.2.2-rc.5`, installed by
+`setup_mise`) on 3080 with profile `web`; `install.sh` deploys it but does not
+enable it, and `dsh/bin/dsh-web-url` prints the per-boot token URL (needed once
+per browser until the 30-day cookie expires). The daemon
+serves the same web UI the desktop app embeds; the app keeps its own core and
+falls back to a higher port when the daemon owns 3080. Both use `~/.dsh`, so run
+one at a time.
 
 ## Neovim Plugin Notes
 

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Print the launch-token URL of the running dsh-web daemon.
+#
+# The daemon mints a fresh token every boot and prints it once to the journal;
+# the URL is the only way to obtain the signed session cookie. Open it in the
+# browser (or pass it to a web-app launcher).
+set -euo pipefail
+
+UNIT="${DSH_WEB_UNIT:-dsh-web}"
+PORT="${DSH_WEB_PORT:-3080}"
+
+url=$(journalctl --user -u "$UNIT" -o cat -n 200 2>/dev/null |
+    grep -oE "http://127\.0\.0\.1:${PORT}/\?token=[A-Za-z0-9_-]+" | tail -1)
+
+if [[ -z $url ]]; then
+    echo "no token URL in the journal for $UNIT (port $PORT); is it running?" >&2
+    exit 1
+fi
+
+printf '%s\n' "$url"

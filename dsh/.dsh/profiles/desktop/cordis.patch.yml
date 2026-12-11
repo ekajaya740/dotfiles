@@ -1,0 +1,40 @@
+# DeepSeek Harness profile config for the desktop app, deployed by
+# dsh/install.sh — NOT stowed. The Tauri (Linux) and official (macOS) apps boot
+# the `desktop` profile from this data root; the same rules as the web profile
+# apply. Keep this file in step with .dsh/profiles/web/cordis.patch.yml.
+#
+# Console / Ollama Cloud is the single model connection this dotfiles tree uses
+# (see omp/.omp/agent/models.yml). The key is OPENCODE_API_KEY from
+# ~/.config/dsh/env (mode 600, machine-local), sourced by the Linux launcher.
+#
+# llm-pi-ai declares the route by hand: a route pi-ai does not ship needs
+# `api`, `baseURL`, and a non-empty `models` list. A hand-declared model must
+# declare its input modalities and reasoning levels, or images and reasoning
+# efforts are refused locally.
+- id: llm-pi-ai
+  config:
+    providers:
+      console-ollama-cloud:
+        displayName: Ollama Cloud (Console)
+        apiKeyEnv: OPENCODE_API_KEY
+        api: openai-completions
+        baseURL: https://opencode.ai/inference/custom/conn_01M9FEKX3XPHD5V2NK45Z43ABP
+        models:
+          - id: deepseek-v4.1-flash
+            name: DeepSeek V4.1 Flash
+            contextWindow: 1048576
+            maxTokens: 384000
+            input: [text, image]
+            reasoningEfforts:
+              off: null
+              minimal: minimal
+              low: low
+              medium: medium
+              high: high
+              xhigh: xhigh
+              max: max
+- id: agent-default-model
+  config:
+    provider: console-ollama-cloud
+    model: deepseek-v4.1-flash
+    reasoningEffort: max
