@@ -39,9 +39,9 @@ genoffice skill install <agent|all>  # optional: the docx/pptx op reference
 ```
 
 `mcp install` knows Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI,
-OpenCode and Windsurf. This repo registers the same server by hand for omp,
-Pi and OpenCode, which the command does not cover — see the MCP Servers
-table in the OMP section.
+OpenCode and Windsurf. This repo registers the same server by hand for omp and
+Claude Code, which the command does not cover — see the MCP Servers table in
+the OMP section.
 
 `status: "stale"` in `mcp list --json` does **not** mean broken: it fires when
 the entry's `command`/`args` differ from the launcher the CLI would write
@@ -134,12 +134,11 @@ each need their own key in the `media`/`search` blocks and stay `false` in
 
 `genoffice mcp` is a stdio MCP server over all 32 CLI commands (`docs_read`,
 `docs_apply`, `sheet_read`, `slides_*`, `pdf_read`, `render`, `merge`, …). It is
-registered in omp, OpenCode, Claude Code and Pi — see the MCP
-Servers table in the OMP section. Pi needs the `pi-mcp-extension` package
-(`pi install npm:pi-mcp-extension`) because Pi 0.87 has no built-in MCP. Its
-entry uses `"lifecycle": "lazy"` (the schema's default), so the server only
-starts on `/mcp:start` — the right posture for a macOS-only binary that does not
-exist on most hosts.
+registered in omp and Claude Code — see the MCP Servers table in the OMP
+section. Pi is a playground with no tracked MCP config. The omp entry uses
+`"lifecycle": "lazy"` (the schema's default), so the server only starts on
+`/mcp:start` — the right posture for a macOS-only binary that does not exist on
+most hosts.
 
 ### Validation
 
@@ -147,8 +146,6 @@ exist on most hosts.
 genoffice capabilities --json          # provider plumbing; "app" is always available
 genoffice mcp list --json              # which agents have genoffice registered
 claude mcp list | grep genoffice       # ✔ Connected
-opencode mcp list | grep -A1 genoffice # ✓ connected
-pi mcp list                            # pi 1.x; the 0.87 build has no such command
 ```
 
 The `capabilities` command reports only the **cloud** features (search, image

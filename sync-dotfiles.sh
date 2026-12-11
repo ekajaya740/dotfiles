@@ -21,7 +21,7 @@ usage() {
 Usage: sync-dotfiles.sh [options]
 
   --only LIST    Restow only these packages, comma-separated
-                 e.g. --only omp,opencode
+                 e.g. --only omp,pi
   --harness      Shortcut for the agent harness configs
   --editor       Shortcut for nvim vim
   --shell        Shortcut for zsh tmux
@@ -37,7 +37,7 @@ EOF
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --only)
-            [[ -n "${2:-}" ]] || { echo "ERROR: --only needs a value, e.g. --only omp,opencode"; exit 1; }
+            [[ -n "${2:-}" ]] || { echo "ERROR: --only needs a value, e.g. --only omp,pi"; exit 1; }
             IFS=', ' read -r -a _only <<< "$2"
             for _p in ${_only[@]+"${_only[@]}"}; do [[ -n "$_p" ]] && SELECTION+=("$_p"); done
             shift 2
@@ -109,7 +109,6 @@ fi
 
 # Validate key configs
 if command -v jq &>/dev/null; then
-    jq empty "$DOTFILES/opencode/.config/opencode/oh-my-openagent.json" 2>/dev/null && echo "OK: oh-my-openagent.json"
     jq empty "$DOTFILES/claude/.claude/settings.json" 2>/dev/null && echo "OK: claude settings.json"
 fi
 
@@ -121,7 +120,7 @@ fi
 
 # rtk: the binary every harness hook shells out to, and the extension files it
 # ships. A pull can bump the binary; refreshing rewrites the tracked copies in
-# omp/, pi/ and opencode/ through their symlinks, so the change shows up as a
+# omp/ and pi/ through their symlinks, so the change shows up as a
 # dotfiles diff instead of drifting silently. Same helper as bootstrap.sh.
 install_rtk
 refresh_rtk_harnesses

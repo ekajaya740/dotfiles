@@ -1,0 +1,19 @@
+{
+  "agents": [
+    {
+      "provider": "claude-code",
+      "name": "Claude Code",
+      "command": ["npx", "-y", "@agentclientprotocol/claude-agent-acp@0.116.0"],
+      "commandEnv": "CLAUDE_ACP_COMMAND",
+      "approveEnv": "CLAUDE_ACP_APPROVE",
+      "startupEnv": "CLAUDE_ACP_STARTUP_MS",
+      "models": [
+        { "id": "default", "name": "Claude Code (default)", "reasoning": true, "input": ["text", "image"], "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }, "contextWindow": 200000, "maxTokens": 32000 },
+        { "id": "opus", "name": "Claude Code (Opus)", "reasoning": true, "input": ["text", "image"], "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }, "contextWindow": 200000, "maxTokens": 32000 },
+        { "id": "fable", "name": "Claude Code (Fable)", "reasoning": true, "input": ["text", "image"], "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }, "contextWindow": 200000, "maxTokens": 32000 },
+        { "id": "sonnet", "name": "Claude Code (Sonnet)", "reasoning": true, "input": ["text", "image"], "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }, "contextWindow": 200000, "maxTokens": 32000 },
+        { "id": "haiku", "name": "Claude Code (Haiku)", "reasoning": false, "input": ["text", "image"], "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }, "contextWindow": 200000, "maxTokens": 32000 }
+      ]
+    }
+  ]
+}

@@ -46,15 +46,15 @@ Two cases need more than a list entry:
 
 ## The one store two harnesses share
 
-omp and pi keep separate `mcp.json`, settings and model stores, but both read
-the same **skill collection** at `~/.agents/skills` (a symlink to
-`~/skills`). omp reads it directly (`skills.enableAgentsUser: true` in
+omp and pi keep separate settings and model stores (omp also has a tracked
+`mcp.json`; pi has none), but both read the same **skill collection** at
+`~/.agents/skills` (a symlink to `~/skills`). omp reads it directly (`skills.enableAgentsUser: true` in
 `omp/.omp/agent/config.yml`, one skill catalog for every harness that opts in);
 pi reaches it through the per-skill symlinks the skills CLI writes into
 `~/.pi/agent/skills/`.
 
-So installing a skill is visible in both, and in OpenCode too — that is the
-collection working as designed, not config leaking between harnesses. The
+So installing a skill is visible in both — that is the collection working as
+designed, not config leaking between harnesses. The
 harness-*private* pieces stay private: `enablePiUser: false` and
 `enableClaudeUser: false` keep pi's and Claude's own skill trees out of omp's
 prompt, and each harness's `mcp.json` is read only by that harness.

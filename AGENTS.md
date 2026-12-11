@@ -15,7 +15,6 @@ This document provides guidelines for AI agents and automation tools working wit
 ├── tmux/.tmux.conf             → ~/.tmux.conf
 ├── zsh/.zshenv .zprofile .zshrc .p10k.zsh → ~/.zshenv, ~/.zprofile, ~/.zshrc, ~/.p10k.zsh
 ├── vim/.vimrc, vim/.vim/       → ~/.vimrc, ~/.vim
-├── opencode/.config/opencode/  → ~/.config/opencode/
 ├── omp/.omp/agent/             → ~/.omp/agent (config, models, mcp, extensions/rtk.ts; --no-folding)
 ├── pi/.pi/agent/               → ~/.pi/agent (mcp.json, models.json, extensions/rtk.ts; --no-folding)
 ├── omarchy/.config/hypr/       → ~/.config/hypr (Hyprland/Omarchy; Arch-only, stow manually)
@@ -38,7 +37,7 @@ different sync rules and different failure modes.
 
 | Category | Packages | What it is | Sync rule |
 |----------|----------|------------|-----------|
-| **Agent harness** (stowed) | `omp`, `opencode`, `pi` | Config for an AI coding/chat harness | Stow the *config only*. The harness's own state (sessions, DBs, plugins, caches) stays machine-local — see each section below. |
+| **Agent harness** (stowed) | `omp`, `pi` | Config for an AI coding/chat harness | Stow the *config only*. The harness's own state (sessions, DBs, plugins, caches) stays machine-local — see each section below. |
 | **Other** (stowed) | `nvim`, `tmux`, `zsh`, `vim`, `omarchy` | Editor, multiplexer, shell, WM | Straight stow; these own their whole config dir. |
 | **Deployed / not stowed** | `claude`, `hypr-lua` | Installer scripts, unshipped ports | Never stowed. Run the package's own script (`claude/install.sh`). |
 
@@ -98,11 +97,10 @@ It runs, fail-closed:
 3. **YAML** parse of every tracked `*.yml` / `*.yaml` (workflows excluded).
 4. **Harness invariants** — the settings that make the cheap path cheap, asserted
    by value rather than by shape: omp's seven `skills.enable*` flags all
-   `false`, `modelRoles.smol`/`tiny` on `opencode/deepseek-v4.1-flash`,
+   `false`, every `modelRoles` entry on `console-ollama-cloud/deepseek-v4.1-flash`,
    `compaction.thresholdPercent <= 70`, every provider in `models.yml`
    carrying a positive `contextWindow` and a complete four-key `cost` block
-   (`input`/`output`/`cacheRead`/`cacheWrite`), and — in `opencode.json` — no
-   model whose `limit.input + limit.output` exceeds `limit.context`. Each of
+   (`input`/`output`/`cacheRead`/`cacheWrite`). Each of
    these has been off-by-default or off-by-arithmetic at least once and each
    fails silently, so a regression has to break the build rather than quietly
    re-add tokens to every request. The window/cost rule walks **every**
@@ -132,7 +130,7 @@ For spot checks:
 
 ```bash
 # Verify symlinks resolve
-ls -l ~/.config/nvim ~/.tmux.conf ~/.config/opencode/ ~/.omp/agent/
+ls -l ~/.config/nvim ~/.tmux.conf ~/.omp/agent/
 
 # Test configs
 nvim --headless -c 'quit' 2>/dev/null && echo "nvim OK"
@@ -155,7 +153,7 @@ By hand, the flags are on you — `omp` and `pi` must not be folded:
 
 ```bash
 cd ~/dotfiles
-stow nvim tmux zsh vim opencode            # packages that fold safely
+stow nvim tmux zsh vim                     # packages that fold safely
 stow --no-folding omp pi                   # packages holding app state
 
 # Arch/Omarchy hosts only — ~/.config/hypr does not exist on macOS.
@@ -175,7 +173,7 @@ rather than quietly stowing nothing.
 ./bootstrap.sh --all                               # the default
 ```
 
-Groups: `harness` (`omp opencode pi`), `editor` (`nvim vim`),
+Groups: `harness` (`omp pi`), `editor` (`nvim vim`),
 `shell` (`zsh tmux`). `--sync-only` skips toolchain setup (mise, oh-my-zsh,
 p10k, fzf) and only restows; `--skip-deps` additionally skips system packages.
 `--only` and a group flag may be combined, and duplicates are collapsed.
@@ -304,17 +302,17 @@ committed). Never point it at a tracked file, and never commit the target — if
 
 ## Common Tasks
 
-### Update OpenCode config
+### Add an ACP agent to omp
 
 ```bash
-# Edit in repo
-vim ~/dotfiles/opencode/.config/opencode/oh-my-openagent.json
-
-# Validate
-jq empty ~/dotfiles/opencode/.config/opencode/*.json
-
-# Changes apply immediately (symlinked)
+# Edit the registry, then confirm the provider registered
+vim ~/dotfiles/omp/.omp/agent/extensions/acp/agents.json
+omp models <provider>          # e.g. omp models claude-code
 ```
+
+An entry is `provider`, `command` (the ACP adapter argv), and `models`; optional
+`commandEnv`/`approveEnv`/`startupEnv` name per-agent overrides. Nothing else
+needs a new extension — the bridge registers every entry.
 
 ### Add new stow package
 
@@ -345,6 +343,8 @@ cd ~/dotfiles && stow <package>
 - `omp/.omp/agent/models.yml` → `~/.omp/agent/models.yml` (custom providers & models)
 - `omp/.omp/agent/mcp.json` → `~/.omp/agent/mcp.json` (MCP servers)
 - `omp/.omp/agent/extensions/rtk.ts` → `~/.omp/agent/extensions/rtk.ts` (RTK command rewrite; written by `rtk init`, refreshed by `refresh_rtk_harnesses`)
+- `omp/.omp/agent/extensions/acp/agents.json` → `~/.omp/agent/extensions/acp/agents.json` (ACP agent registry)
+- `omp/.omp/agent/extensions/acp/index.js` → `~/.omp/agent/extensions/acp/index.js` (ACP provider bridge)
 
 ### NOT Managed (machine-local state)
 
@@ -353,6 +353,21 @@ cd ~/dotfiles && stow <package>
 - `~/.omp/agent/memories/` (autonomous memory)
 - `~/.omp/logs/` (debug logs)
 
+### ACP Agents
+
+omp is the machine's ACP hub. `extensions/acp/` registers every agent in
+`agents.json` as a command-backed provider, so Claude Code — and any Codex,
+Antigravity, or other ACP adapter added later — is selectable as
+`<provider>/<model>` inside omp. The agent keeps its own login and tool loop;
+omp only sends prompts over ACP and streams the answer back. No other harness
+gets an ACP bridge.
+
+Each `agents.json` entry is `{ provider, command, models }`, plus optional
+`commandEnv`/`approveEnv`/`startupEnv` overrides; `ACP_APPROVE=0` and
+`ACP_STARTUP_MS` apply globally. A provider whose adapter is not installed is
+still registered and fails at request time, so an entry for a tool you do not
+have costs nothing until used.
+
 ### Model Configuration
 
 All AI model traffic rides the **Ollama Cloud Console connection** first: the
@@ -360,8 +375,7 @@ OpenAI-compatible endpoint `https://opencode.ai/inference/custom/conn_...`,
 declared as `console-ollama-cloud`, with **OpenCode Go**
 (`https://opencode.ai/inference/go/openai/v1`) kept as the fallback provider.
 The fallback is wired, not just documented: omp's `retry.fallbackChains` maps
-`console-ollama-cloud/*` to `opencode/*` (same model id, other provider), and
-OpenCode's rate-limit plugin falls back to `opencode-go/deepseek-v4.1-flash`.
+`console-ollama-cloud/*` to `opencode/*` (same model id, another provider).
 Both use `OPENCODE_API_KEY`; Console holds the Ollama credential and injects it
 per request. Models are declared in `omp/.omp/agent/models.yml` and referenced
 as `<provider>/<model-id>`; ids are flat on the wire.
@@ -390,32 +404,13 @@ Set `OPENCODE_API_KEY` either in `~/.zshenv.local`, as a `pass` entry named
 unset variable from those stores; precedence is `~/.zshenv.local`, then `pass`,
 then the Keychain.
 
-**Every other harness points at the same model on the Console connection.**
-
-| Harness | Setting | Value |
-|---------|---------|-------|
-| OpenCode | `model` / `small_model` | `console-ollama-cloud/deepseek-v4.1-flash` (both) |
-
-OpenCode 1.19.6 does **not** accept the newer `providers` schema — it logs
-`configuration compatibility diagnostic ... kind=unsupported` and drops the
-block. The tracked config therefore uses the legacy form your example showed:
-`provider.<id>.{npm, options, models}`, with the key as
-`{env:OPENCODE_API_KEY}`. `opencode-go` stays built in as the fallback.
-
-Claude Code is deliberately **not** in that table: it runs against Anthropic's
-own API with its own login, so it has no OpenCode Go model to point at.
-
-Unlike the retired combo table, OpenCode Go model ids are the provider's own, so
-a harness that names a model the account cannot reach fails at request time with
-the provider's error (for example `insufficient_user_quota` or a
-`Free models are not available to this account yet` refusal). Check the id
-against `GET /v1/models` before adding one.
+Pi is a playground harness: it carries no tracked model or MCP config, only the
+RTK throughput extension. Claude Code keeps Anthropic's own API and login.
 
 ### Console BYOK
 
-`console-ollama-cloud` in `omp/.omp/agent/models.yml` and
-`pi/.pi/agent/models.json` routes through an OpenCode Console **provider
-connection** (`https://opencode.ai/inference/custom/conn_...`), not the Go
+`console-ollama-cloud` in `omp/.omp/agent/models.yml` routes through an
+OpenCode Console **provider connection** (`https://opencode.ai/inference/custom/conn_...`), not the Go
 endpoint. Console stores the Ollama Cloud credential and adds it per request, so
 the harnesses only send `OPENCODE_API_KEY`; no `OLLAMA_API_KEY` is needed. The
 provider id is not `ollama-cloud` on purpose — omp ships a built-in provider by
@@ -424,14 +419,9 @@ catalog, including models the connection has disabled.
 
 The connection's enabled chat models are listed by hand because Console exposes
 no catalog file; `clef:27b` is a decision model and is omitted. Every omp role
-and OpenCode's `model`/`small_model` point at
-`console-ollama-cloud/deepseek-v4.1-flash`; `opencode-go` remains the declared
-fallback. The gateway reports an *estimated* per-request price, so the `cost`
+points at `console-ollama-cloud/deepseek-v4.1-flash`; `opencode-go` remains the
+declared fallback. The gateway reports an *estimated* per-request price, so the `cost`
 blocks are zero rather than a list price this repo cannot know.
-
-The tracked OpenCode `provider` block reaches the connection without `/connect`.
-Connecting the workspace in OpenCode instead surface it natively as
-`<Workspace> / Ollama Cloud`.
 
 A key added to `~/.zshenv.local` reaches only processes started afterwards.
 A shell reads the file once at startup, so a terminal opened before the edit
@@ -468,28 +458,22 @@ stow omp
 
 ### MCP Servers
 
-Configured in `omp/.omp/agent/mcp.json` (oMP), `opencode/.config/opencode/opencode.json` (OpenCode), `pi/.pi/agent/mcp.json` (Pi — read by the `pi-mcp-extension`), and `claude/.claude/mcp.json.template` (Claude Code — merged into `~/.claude.json` by `claude/install.sh`). The `jev` MCP server used to be registered by the `jev-router` Claude plugin; that plugin went with the jev CLI, so no Claude-side plugin is wired from this repo.
+Configured in `omp/.omp/agent/mcp.json` (omp) and `claude/.claude/mcp.json.template` (Claude Code — merged into `~/.claude.json` by `claude/install.sh`). Pi is a playground with no tracked MCP config. The `jev` MCP server used to be registered by the `jev-router` Claude plugin; that plugin went with the jev CLI, so no Claude-side plugin is wired from this repo.
 
 | Server | Harnesses | Command | Purpose |
 |---|---|---|---|
-| codebase-memory-mcp | omp, opencode, pi, claude | `codebase-memory-mcp` (PATH; `mise use -g npm:codebase-memory-mcp`) | Code intelligence knowledge graph — search, trace, architecture, impact analysis |
-| context7 | omp, opencode, claude | `npx -y @upstash/context7-mcp` | Library documentation lookup |
-| firecrawl | omp, opencode, claude (all `enabled: false`) | `https://mcp.firecrawl.dev/v2/mcp` | Web scraping; off because it needs an account key |
+| codebase-memory-mcp | omp, claude | `codebase-memory-mcp` (PATH; `mise use -g npm:codebase-memory-mcp`) | Code intelligence knowledge graph — search, trace, architecture, impact analysis |
+| context7 | omp, claude | `npx -y @upstash/context7-mcp` | Library documentation lookup |
+| firecrawl | omp, claude (both `enabled: false`) | `https://mcp.firecrawl.dev/v2/mcp` | Web scraping; off because it needs an account key |
 | lightpanda | **none** — installed by `bootstrap.sh`, registered in no tracked config | `lightpanda mcp` (installed to `~/.local/bin`) | Native headless browser MCP — markdown, semantic tree, structured data, JS eval |
-| grep_app | opencode | `bunx -y @modelcontextprotocol/server-github` | GitHub API access |
-| expect | opencode | `npx -y expect-cli@latest mcp` | Terminal-expectation testing |
-| jev | opencode (row ships `enabled: false`) | `npx -y @jkudish/jev-mcp` (SystemOne via `JEV_*`, needs an OrcaRouter key) | TypeSafe Jev decision model — dormant while every model call goes to OpenCode Go |
-| genoffice | omp, opencode, pi, claude | `/Applications/GenOffice.app/Contents/Resources/cli/genoffice mcp` | GenOffice documents — 32 tools to read/write docx, xlsx, pptx and pdf, render pages, merge templates |
+| genoffice | omp, claude | `/Applications/GenOffice.app/Contents/Resources/cli/genoffice mcp` | GenOffice documents — 32 tools to read/write docx, xlsx, pptx and pdf, render pages, merge templates |
 
 **codebase-memory-mcp** is a high-performance code intelligence MCP server. It indexes codebases into a persistent knowledge graph for fast structural queries. It is a plain npm package, so `bootstrap.sh` installs it with `mise use -g npm:codebase-memory-mcp@latest` and every harness calls it by bare name off PATH — no absolute path, no `npx -y` wrapper. Hard-coding a path (the old `~/.local/bin/...` / `/Users/...` forms) was the bug: the binary lives wherever mise's node install puts it, so a pinned path silently became a spawn failure.
 
-**Enabled by default, opt-in per machine.** `codebase-memory-mcp`, `context7`,
-`grep_app` and `expect` are `enabled: true` because `bootstrap.sh` (or
-`npx`) guarantees the command exists. `jev` ships `enabled: false`: it speaks
-OrcaRouter's SystemOne endpoint, which the OpenCode Go endpoint does not serve,
-so enabling it needs a SystemOne backend and key first. `genoffice` is off or dormant everywhere —
-`enabled: false` in omp, OpenCode and the Claude template, and
-`lifecycle: "lazy"` in Pi — because the tracked command is a macOS app-bundle path. On any host
+**Enabled by default, opt-in per machine.** `codebase-memory-mcp` and
+`context7` are `enabled: true` because `bootstrap.sh` (or `npx`) guarantees the
+command exists. `genoffice` is off everywhere — `enabled: false` in omp and the
+Claude template — because the tracked command is a macOS app-bundle path. On any host
 where `genoffice install-cli` ran, change the command to the `genoffice` on
 `PATH` and flip it on; the tracked files keep the bundle path so no host's
 install location leaks into a public repo. `pencil` is **not** configured
@@ -610,12 +594,10 @@ was removed. What remains is the gateway side plus one MCP entry:
 
 | Part | Location | Synced? |
 |------|----------|---------|
-| MCP server entry (`jev` → `@jkudish/jev-mcp`) | `opencode/.config/opencode/opencode.json` | ✅ stowed |
 | `judge` model alias | the gateway's own config (not in this repo) | ❌ gateway-side |
 
-It is deliberately **not** in `omp/.omp/agent/mcp.json`: omp carries its own Jev
-integration instead, and a second entry would duplicate the same decision
-endpoint. `omp-jev` and `omp-jev-compaction` are no longer installed by this
+There is no tracked Jev MCP entry: omp carries its own Jev integration, and a
+second entry would duplicate the same decision endpoint. `omp-jev` and `omp-jev-compaction` are no longer installed by this
 repo — reproduce them by hand with `omp plugin install` if wanted.
 
 ## Claude Code
@@ -663,26 +645,24 @@ was removed with the jev CLI: its `PreToolUse` hook and `/jev` MCP server both
 depended on a binary that had become a dangling symlink. Plugins installed by
 the `claude` CLI live in `~/.claude/plugins` (machine-local, untracked).
 
+**omp consumes Claude Code over ACP.** `omp/.omp/agent/extensions/acp/agents.json`
+registers the `claude-code` provider; Claude keeps its own login and tool loop,
+and omp only exchanges prompts with it. That bridge is the default path for
+Claude inside this setup — do not add a second one to another harness.
+
 ## Pi Coding Agent
 
-`pi/.pi/agent/models.json` → `~/.pi/agent/models.json` and
-`pi/.pi/agent/mcp.json` → `~/.pi/agent/mcp.json` are the tracked files. The MCP
-file is read by the `pi-mcp-extension`; that extension and every other Pi plugin
-live in `~/.pi/agent/npm/` and are machine-local. The model file declares a
-single `opencode-go` provider; Pi *reads* it and keeps UI state
-in `models-store.json` beside it, so a symlink is safe. A plugin whose package
-disappears upstream must be dropped from `settings.json`'s `packages` list - a
-dead entry aborts every `pi` invocation with
-`Cannot find module .../extensions/<name>`.
+Pi is kept deliberately plain: a playground with **one tracked file**, the RTK
+command-rewrite extension (`pi/.pi/agent/extensions/rtk.ts`). There is no
+tracked `models.json` or `mcp.json`; provider choices and MCP servers are
+whatever the host sets up locally. The throughput plugin is separate and
+machine-local: `npm:omp-throughput`, listed under `packages` in
+`~/.pi/agent/settings.json`. It is app-managed state, not dotfiles, and stays.
 
-`pi/.pi/agent/extensions/rtk.ts` is the RTK extension (same stock file as OMP,
-written by `rtk init --agent pi --global` and refreshed by
-`refresh_rtk_harnesses` in `scripts/rtk.sh`).
-
-`--no-folding` is required, not cosmetic: `~/.pi/agent` also holds `auth.json`,
-`sessions/` and `npm/`, so a plain `stow pi` on a host without an existing
-`~/.pi/agent` folds the directory into one symlink and Pi writes that state
-into this repo. `pi` is in `STOW_NO_FOLDING`.
+`--no-folding` is still required, not cosmetic: `~/.pi/agent` also holds
+`auth.json`, `sessions/` and `npm/`, so a plain `stow pi` on a host without an
+existing `~/.pi/agent` folds the directory into one symlink and Pi writes that
+state into this repo. `pi` is in `STOW_NO_FOLDING`.
 
 ## Neovim Plugin Notes
 
@@ -808,25 +788,6 @@ claude plugin update mattpocock-skills
 
 The skill files themselves must never appear in this repo's `git status`; if
 they do, the ignore rule has been lost.
-
-### OpenCode's `skills/` is a destination, never a stow source
-
-`~/.config/opencode/skills/` holds one link per skill, created by the skills CLI
-and pointing at `~/.agents/skills/<name>` → `~/skills/<name>`. The directory is
-both **gitignored** and **excluded from stow**:
-
-|Guard|Where|Why|
-|---|---|---|
-|`opencode/.config/opencode/skills/`|`.gitignore`|Links point outside the repo; tracked here they dangle in-tree (a repo-relative `../../../.agents/skills/x` resolves to `~/dotfiles/opencode/.agents/skills/x`, which does not exist) and ship host-specific paths from a public repo|
-|`^/\.config/opencode/skills(/|$)`|`opencode/.stow-local-ignore`|Stowing it plants a second, stow-owned link set that collides with the CLI-written ones (`existing target is not owned by stow`) and aborts the whole package|
-
-This was a live regression: 38 such links were tracked, every one dangling, and
-`stow opencode` failed outright until they were removed. Tracked content stops at
-the opencode package's own config files.
-
-**`skills/` must never be deleted to resolve a stow conflict.** It holds the
-installed links; deleting them uninstalls every skill for that harness. Delete
-the *conflicting link*, not the directory.
 
 ### Notes
 

@@ -1,7 +1,7 @@
 # dotfiles
 
 Personal configuration for Neovim (LazyVim + coc.nvim), Vim, tmux, zsh,
-OpenCode, [oh-my-pi](https://github.com/can1357/oh-my-pi), [Pi](https://github.com/earendil-works/pi),
+[oh-my-pi](https://github.com/can1357/oh-my-pi), [Pi](https://github.com/earendil-works/pi),
 and Claude Code.
 Everything is stowed into `$HOME` with GNU Stow, except the pieces noted below.
 
@@ -11,13 +11,10 @@ Everything is stowed into `$HOME` with GNU Stow, except the pieces noted below.
 **AI harnesses** mostly ride the same **OpenCode Go** endpoint, so they share a
 model catalog (Claude Code is the exception — it keeps Anthropic's own API):
 
-- **oh-my-pi (OMP)** - AI coding agent for the terminal (`omp` CLI), with OpenCode Go model roles (see [AGENTS.md](./AGENTS.md) for details)
-- **OpenCode** - terminal coding agent
+- **oh-my-pi (OMP)** - AI coding agent for the terminal (`omp` CLI), with OpenCode Go model roles. It is also the ACP hub: Claude Code and any future Codex/Antigravity ACP adapter are registered as omp providers from `omp/.omp/agent/extensions/acp/agents.json` (see [AGENTS.md](./AGENTS.md#acp-agents))
+- **Pi** - playground harness; its only tracked config is the RTK extension. The throughput plugin (`npm:omp-throughput`) is machine-local app state, not tracked
 - **Claude Code** - stays on Anthropic's own API (no `ANTHROPIC_BASE_URL`). No plugin is wired from this repo: `jev-router`, which asked TypeSafe Jev (via OrcaRouter SystemOne) which agent and model a subagent call needed, went with the broken jev CLI (see [AGENTS.md](./AGENTS.md))
 - **GenOffice** - desktop document suite whose in-app agent and `genoffice mcp` server use the same gateway model (OpenCode Go) (machine-local settings; see [AGENTS.md](./AGENTS.md))
-
-**Pi agent extensions:**
-- [pi-mcp-extension](https://github.com/irahardianto/pi-mcp-extension) - MCP client for Pi; serves `~/.pi/agent/mcp.json`, which registers `codebase-memory-mcp` (eager) and GenOffice (lazy)
 
 ## Repository Layout
 
@@ -34,15 +31,12 @@ top-level directory.
 - `zsh/.zprofile` -> `~/.zprofile`
 - `zsh/.zshrc` -> `~/.zshrc`
 - `zsh/.p10k.zsh` -> `~/.p10k.zsh` (placeholder, run `p10k configure` to generate)
-- `opencode/.config/opencode/opencode.json` -> `~/.config/opencode/opencode.json`
-- `opencode/.config/opencode/oh-my-openagent.json` -> `~/.config/opencode/oh-my-openagent.json`
 - `omp/.omp/agent/config.yml` -> `~/.omp/agent/config.yml` (settings, model roles)
 - `omp/.omp/agent/models.yml` -> `~/.omp/agent/models.yml` (custom providers & models)
 - `omp/.omp/agent/mcp.json` -> `~/.omp/agent/mcp.json` (MCP servers)
 - `omp/.omp/agent/extensions/rtk.ts` -> `~/.omp/agent/extensions/rtk.ts` (RTK command rewrite; written by `rtk init`, refreshed on bootstrap/pull)
-- `pi/.pi/agent/mcp.json` -> `~/.pi/agent/mcp.json` (MCP servers for the `pi-mcp-extension`)
-- `pi/.pi/agent/extensions/rtk.ts` -> `~/.pi/agent/extensions/rtk.ts` (RTK command rewrite)
-- `opencode/.config/opencode/plugins/rtk.ts` -> `~/.config/opencode/plugins/rtk.ts` (RTK OpenCode plugin)
+- `omp/.omp/agent/extensions/acp/{index.js,agents.json}` -> `~/.omp/agent/extensions/acp/` (ACP provider bridge and its agent registry)
+- `pi/.pi/agent/extensions/rtk.ts` -> `~/.pi/agent/extensions/rtk.ts` (RTK command rewrite; the only tracked Pi config)
 - `omarchy/.config/hypr/` -> `~/.config/hypr` (Hyprland/Omarchy; **Arch-only, stow by hand** — not in `STOW_PACKAGES`)
 
 `omp` and `pi` share their target directory with app-managed state
@@ -101,7 +95,6 @@ These are installed automatically via `mise use -g`:
 - `make` — required by `telescope-fzf-native`
 - `neovim` (stable) — editor
 - `vim` (latest) — editor
-- `opencode` (latest) — terminal coding agent
 - `pi` (latest) — Pi coding agent
 
 ### Installed separately (not in mise registry)
@@ -147,7 +140,7 @@ Omarchy-specific behavior:
 
 ### Quick install (recommended)
 
-The `bootstrap.sh` script handles everything including mise, node, yarn, make, neovim, vim, opencode, pi, and omp:
+The `bootstrap.sh` script handles everything including mise, node, yarn, make, neovim, vim, pi, and omp:
 
 ```bash
 bash bootstrap.sh
@@ -222,15 +215,12 @@ git clone <your-repo-url> ~/dotfiles
 ### 2) Back up existing config
 
 ```bash
-mkdir -p ~/.config/opencode
 [ -e ~/.config/nvim ] && mv ~/.config/nvim ~/.config/nvim.bak.$(date +%Y%m%d-%H%M%S)
 [ -e ~/.tmux.conf ] && mv ~/.tmux.conf ~/.tmux.conf.bak.$(date +%Y%m%d-%H%M%S)
 [ -e ~/.zshenv ] && mv ~/.zshenv ~/.zshenv.bak.$(date +%Y%m%d-%H%M%S)
 [ -e ~/.zprofile ] && mv ~/.zprofile ~/.zprofile.bak.$(date +%Y%m%d-%H%M%S)
 [ -e ~/.zshrc ] && mv ~/.zshrc ~/.zshrc.bak.$(date +%Y%m%d-%H%M%S)
 [ -e ~/.p10k.zsh ] && mv ~/.p10k.zsh ~/.p10k.zsh.bak.$(date +%Y%m%d-%H%M%S)
-[ -e ~/.config/opencode/opencode.json ] && mv ~/.config/opencode/opencode.json ~/.config/opencode/opencode.json.bak.$(date +%Y%m%d-%H%M%S)
-[ -e ~/.config/opencode/oh-my-openagent.json ] && mv ~/.config/opencode/oh-my-openagent.json ~/.config/opencode/oh-my-openagent.json.bak.$(date +%Y%m%d-%H%M%S)
 [ -e ~/.omp/agent/config.yml ] && mv ~/.omp/agent/config.yml ~/.omp/agent/config.yml.bak.$(date +%Y%m%d-%H%M%S)
 [ -e ~/.omp/agent/models.yml ] && mv ~/.omp/agent/models.yml ~/.omp/agent/models.yml.bak.$(date +%Y%m%d-%H%M%S)
 ```
@@ -239,7 +229,7 @@ mkdir -p ~/.config/opencode
 
 ```bash
 cd ~/dotfiles
-stow nvim tmux zsh vim opencode
+stow nvim tmux zsh vim
 
 # omp and pi share their target directory with app state, so they
 # must not be folded (see STOW_NO_FOLDING in scripts/packages.sh).
@@ -267,7 +257,6 @@ bun install -g @oh-my-pi/pi-coding-agent
 - Install TPM if needed: `git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm`, then press `prefix + I` in tmux.
 - Run `p10k configure` to set up your powerlevel10k prompt (installs Meslo Nerd Font for icons).
 - Restart your shell or run `exec zsh` to activate mise and all tools.
-- Restart OpenCode so provider/agent config reloads.
 - Run `omp` once before stowing to create `~/.omp/agent/` with local state, then `stow omp` to symlink config files.
 - Run `claude` once so `~/.claude/` exists, then deploy its config: `bash claude/install.sh` (merges `settings.json` and the MCP servers).
 

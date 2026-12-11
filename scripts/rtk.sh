@@ -6,7 +6,7 @@
 # never grow their own copy of these steps.
 #
 # rtk ships its harness extension files itself (`rtk init`), so the tracked
-# copies in omp/, pi/ and opencode/ are refreshed from the installed binary
+# copies in omp/ and pi/ are refreshed from the installed binary
 # rather than hand-maintained. Those paths are symlinks into the stow packages,
 # so an upstream change lands as a dotfiles diff to commit instead of drifting
 # silently.
@@ -37,7 +37,7 @@ install_rtk() {
 }
 
 # refresh_rtk_harnesses — rewrite the tracked extension files from the installed
-# binary. Only omp, pi and opencode carry a file this repo tracks; Claude reads
+# binary. Only omp and pi carry a file this repo tracks; Claude reads
 # its hook from the settings template instead, and cursor/hermes keep their hook
 # config machine-local, so neither is refreshed here.
 refresh_rtk_harnesses() {
@@ -53,10 +53,5 @@ refresh_rtk_harnesses() {
             _rtk_warn "rtk $agent extension not synced"
         fi
     done
-    if rtk init --opencode --global --auto-patch >/dev/null 2>&1; then
-        _rtk_ok "rtk opencode plugin synced"
-    else
-        _rtk_warn "rtk opencode plugin not synced"
-    fi
     return 0
 }

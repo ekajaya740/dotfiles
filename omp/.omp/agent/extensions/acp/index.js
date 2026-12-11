@@ -1,30 +1,84 @@
-// Claude Code as an omp model provider, over ACP.
+// ACP agents as omp model providers.
 //
-// omp has no native ACP *client* provider, so this extension registers a
-// command-backed provider (`streamSimple`) that speaks ACP to
-// `@agentclientprotocol/claude-agent-acp` and turns its updates into omp
-// assistant events. Claude Code keeps its own tool loop and login: omp sends a
-// prompt and reads the answer, nothing more.
+// omp has no native ACP *client* provider, so this extension registers one
+// command-backed provider (`streamSimple`) per configured agent and speaks ACP
+// to that agent's adapter. The agent keeps its own tool loop and login: omp
+// sends a prompt and reads the answer, nothing more.
 //
-// Env:
-//   CLAUDE_ACP_COMMAND     command line to run instead of npx (split on spaces)
-//   CLAUDE_ACP_APPROVE=0   decline Claude's tool-permission requests instead of
-//                          approving them (default: approve once)
-//   CLAUDE_CODE_EXECUTABLE passed through to the adapter when set
+// The agents live in ./agents.json, so adding Codex, Antigravity, or another
+// ACP adapter is a config entry rather than a new extension. Each entry:
+//
+//   provider      provider id, used as <provider>/<model> in omp
+//   command       argv to spawn (the adapter command)
+//   commandEnv    env var that overrides `command` (split on spaces)
+//   approveEnv    env var: "0" declines permission requests (default: allow)
+//   startupEnv    env var: startup timeout in ms
+//   models        model catalog exposed to omp
+//
+// Generic overrides: ACP_STARTUP_MS and ACP_APPROVE ("0" declines).
+
+import { readFileSync } from "node:fs";
 
 import { AssistantMessageEventStream } from "@oh-my-pi/pi-ai";
 import { ClientSideConnection, ndJsonStream } from "@oh-my-pi/pi-utils/acp";
 
-const API = "claude-code-acp";
-const DEFAULT_COMMAND = ["npx", "-y", "@agentclientprotocol/claude-agent-acp@0.116.0"];
 const IDLE_STOP_MS = 10 * 60_000;
+const DEFAULT_STARTUP_MS = 60_000;
+const EFFORT = { minimal: "low", low: "low", medium: "medium", high: "high", xhigh: "high", max: "high" };
 
-/** sessionId -> running ACP conversation */
+// Used only when agents.json is missing or unreadable, so a broken config
+// cannot silently remove the one agent this extension has always provided.
+const FALLBACK_AGENTS = [
+	{
+		provider: "claude-code",
+		name: "Claude Code",
+		command: ["npx", "-y", "@agentclientprotocol/claude-agent-acp@0.116.0"],
+		commandEnv: "CLAUDE_ACP_COMMAND",
+		approveEnv: "CLAUDE_ACP_APPROVE",
+		startupEnv: "CLAUDE_ACP_STARTUP_MS",
+		models: [
+			{ id: "default", name: "Claude Code (default)", reasoning: true, input: ["text", "image"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 200000, maxTokens: 32000 },
+			{ id: "opus", name: "Claude Code (Opus)", reasoning: true, input: ["text", "image"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 200000, maxTokens: 32000 },
+			{ id: "fable", name: "Claude Code (Fable)", reasoning: true, input: ["text", "image"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 200000, maxTokens: 32000 },
+			{ id: "sonnet", name: "Claude Code (Sonnet)", reasoning: true, input: ["text", "image"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 200000, maxTokens: 32000 },
+			{ id: "haiku", name: "Claude Code (Haiku)", reasoning: false, input: ["text", "image"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 200000, maxTokens: 32000 },
+		],
+	},
+];
+
+function agents() {
+	try {
+		const config = JSON.parse(readFileSync(new URL("./agents.json", import.meta.url), "utf8"));
+		const list = Array.isArray(config.agents) ? config.agents : [];
+		const valid = list.filter(agent =>
+			agent && typeof agent.provider === "string" && Array.isArray(agent.command)
+			&& Array.isArray(agent.models) && agent.models.length > 0);
+		return valid.length > 0 ? valid : FALLBACK_AGENTS;
+	} catch {
+		return FALLBACK_AGENTS;
+	}
+}
+
+/** sessionId -> running ACP conversation, one per provider */
 const hosts = new Map();
 
-function command() {
-	const custom = process.env.CLAUDE_ACP_COMMAND?.trim();
-	return custom ? custom.split(/\s+/) : DEFAULT_COMMAND;
+function envValue(name) {
+	if (!name) return undefined;
+	const value = process.env[name];
+	return value === undefined || value === "" ? undefined : value;
+}
+
+function commandOf(agent) {
+	const custom = envValue(agent.commandEnv)?.trim();
+	return custom ? custom.split(/\s+/) : agent.command;
+}
+
+function startupMs(agent) {
+	return Number(envValue(agent.startupEnv) ?? envValue("ACP_STARTUP_MS")) || DEFAULT_STARTUP_MS;
+}
+
+function approves(agent) {
+	return (envValue(agent.approveEnv) ?? envValue("ACP_APPROVE")) !== "0";
 }
 
 function lastUserText(messages) {
@@ -41,8 +95,8 @@ function lastUserText(messages) {
 	return "";
 }
 
-function spawnHost(cwd, onUpdate) {
-	const child = Bun.spawn(command(), {
+function spawnHost(agent, cwd, onUpdate) {
+	const child = Bun.spawn(commandOf(agent), {
 		cwd,
 		stdin: "pipe",
 		stdout: "pipe",
@@ -70,7 +124,7 @@ function spawnHost(cwd, onUpdate) {
 		() => ({
 			sessionUpdate: onUpdate,
 			requestPermission: async request => {
-				if (process.env.CLAUDE_ACP_APPROVE === "0") return { outcome: { outcome: "cancelled" } };
+				if (!approves(agent)) return { outcome: { outcome: "cancelled" } };
 				const options = request?.options ?? [];
 				const pick = options.find(option => option.kind === "allow_once") ?? options.find(option => String(option.kind).startsWith("allow"));
 				return pick ? { outcome: { outcome: "selected", optionId: pick.optionId } } : { outcome: { outcome: "cancelled" } };
@@ -80,8 +134,6 @@ function spawnHost(cwd, onUpdate) {
 	);
 	return { connection, child, close };
 }
-
-const STARTUP_MS = Number(process.env.CLAUDE_ACP_STARTUP_MS) || 60_000;
 
 function dropHost(key, host) {
 	clearTimeout(host.timer);
@@ -98,12 +150,12 @@ function withTimeout(promise, ms, label) {
 	return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-async function ensureHost(key, cwd, onUpdate) {
+async function ensureHost(agent, key, cwd, onUpdate) {
 	let host = hosts.get(key);
 	if (host) {
 		return host;
 	}
-	host = spawnHost(cwd, notification => onUpdate(host, notification));
+	host = spawnHost(agent, cwd, notification => onUpdate(host, notification));
 	host.sessionId = undefined;
 	host.modelId = undefined;
 	host.effort = undefined;
@@ -115,8 +167,9 @@ async function ensureHost(key, cwd, onUpdate) {
 		() => dropHost(key, host),
 	);
 	try {
-		await withTimeout(host.connection.initialize({ protocolVersion: 1, clientCapabilities: {} }), STARTUP_MS, "Claude ACP initialize");
-		const session = await withTimeout(host.connection.newSession({ cwd, mcpServers: [] }), STARTUP_MS, "Claude ACP session/new");
+		const ms = startupMs(agent);
+		await withTimeout(host.connection.initialize({ protocolVersion: 1, clientCapabilities: {} }), ms, `${agent.name ?? agent.provider} initialize`);
+		const session = await withTimeout(host.connection.newSession({ cwd, mcpServers: [] }), ms, `${agent.name ?? agent.provider} session/new`);
 		host.sessionId = session.sessionId;
 	} catch (error) {
 		dropHost(key, host);
@@ -124,8 +177,6 @@ async function ensureHost(key, cwd, onUpdate) {
 	}
 	return host;
 }
-
-const EFFORT = { minimal: "low", low: "low", medium: "medium", high: "high", xhigh: "high", max: "high" };
 
 async function configure(host, modelId, effort) {
 	const set = (configId, value) =>
@@ -222,26 +273,21 @@ function writer(model, stream) {
 	};
 }
 
-export default function (pi) {
-	pi.registerProvider("claude-code", {
-		baseUrl: "https://claude-code.invalid/",
+function register(pi, agent) {
+	const api = `${agent.provider}-acp`;
+	pi.registerProvider(agent.provider, {
+		baseUrl: `https://${agent.provider}.invalid/`,
 		apiKey: "unused-by-extension",
-		api: API,
-		models: [
-			{ id: "default", name: "Claude Code (default)", reasoning: true, input: ["text", "image"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 200000, maxTokens: 32000 },
-			{ id: "opus", name: "Claude Code (Opus)", reasoning: true, input: ["text", "image"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 200000, maxTokens: 32000 },
-			{ id: "fable", name: "Claude Code (Fable)", reasoning: true, input: ["text", "image"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 200000, maxTokens: 32000 },
-			{ id: "sonnet", name: "Claude Code (Sonnet)", reasoning: true, input: ["text", "image"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 200000, maxTokens: 32000 },
-			{ id: "haiku", name: "Claude Code (Haiku)", reasoning: false, input: ["text", "image"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 200000, maxTokens: 32000 },
-		],
+		api,
+		models: agent.models,
 		streamSimple(model, context, options) {
 			const stream = new AssistantMessageEventStream();
 			void (async () => {
 				const out = writer(model, stream);
-				const key = options.sessionId ?? "single";
+				const key = `${agent.provider}\0${options.sessionId ?? "single"}`;
 				const cwd = options.cwd ?? process.cwd();
 				try {
-					const host = await ensureHost(key, cwd, (h, notification) => {
+					const host = await ensureHost(agent, key, cwd, (h, notification) => {
 						const update = notification?.update;
 						if (!update) return;
 						if (update.sessionUpdate === "agent_message_chunk" && update.content?.type === "text") out.text(update.content.text);
@@ -258,7 +304,7 @@ export default function (pi) {
 					const result = await Promise.race([
 						host.connection.prompt({ sessionId: host.sessionId, prompt: [{ type: "text", text }] }),
 						host.child.exited.then(code => {
-							throw new Error(`Claude ACP adapter exited (${code})`);
+							throw new Error(`${agent.name ?? agent.provider} ACP adapter exited (${code})`);
 						}),
 					]);
 					options.signal?.removeEventListener("abort", onAbort);
@@ -271,4 +317,8 @@ export default function (pi) {
 			return stream;
 		},
 	});
+}
+
+export default function (pi) {
+	for (const agent of agents()) register(pi, agent);
 }

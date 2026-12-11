@@ -164,29 +164,6 @@ try:
 except Exception as e:
     problems.append('omp models.yml unreadable: %s' % e)
 
-# opencode.json: a model whose limit.input + limit.output exceeds
-# limit.context is an impossible split - opencode derives the usable prompt
-# budget from input and silently over-admits. Hand-transcribing a gateway
-# catalog gets this wrong (the vendor catalog is hand-transcribed),
-# so the arithmetic is asserted rather than trusted.
-try:
-    oc = json.load(open('opencode/.config/opencode/opencode.json')) or {}
-    bad_limits = []
-    for pname, pconf in (oc.get('provider') or {}).items():
-        for mid, m in ((pconf or {}).get('models') or {}).items():
-            lim = (m or {}).get('limit') or {}
-            ctx, sin, sout = lim.get('context'), lim.get('input'), lim.get('output')
-            if isinstance(ctx, int) and ctx > 0:
-                if not isinstance(sout, int) or sout <= 0 or sout >= ctx:
-                    bad_limits.append('%s/%s output=%r' % (pname, mid, sout))
-                elif isinstance(sin, int) and sin + sout > ctx:
-                    bad_limits.append('%s/%s in+out=%d > ctx=%d'
-                                      % (pname, mid, sin + sout, ctx))
-    if bad_limits:
-        problems.append('opencode model limits exceed context: %s'
-                        % ', '.join(bad_limits))
-except Exception as e:
-    problems.append('opencode.json limits unreadable: %s' % e)
 # Every role must name a provider that models.yml declares: one stale role is a
 # 404 at request time, which the shape checks above would not catch.
 try:

@@ -35,7 +35,7 @@ while [[ $# -gt 0 ]]; do
         --sync-only) SYNC_ONLY=true; shift ;;
         --adopt|-f|--force) ADOPT=true; shift ;;
         --only)
-            [[ -n "${2:-}" ]] || { err "--only needs a value, e.g. --only omp,opencode"; exit 1; }
+            [[ -n "${2:-}" ]] || { err "--only needs a value, e.g. --only omp,pi"; exit 1; }
             # Split on commas and whitespace so both --only a,b and --only "a b" work.
             IFS=', ' read -r -a _only <<< "$2"
             for _p in ${_only[@]+"${_only[@]}"}; do [[ -n "$_p" ]] && SELECTION+=("$_p"); done
@@ -52,9 +52,9 @@ while [[ $# -gt 0 ]]; do
             echo ""
             echo "Package selection (default: all packages):"
             echo "  --only LIST    Stow only these, comma-separated"
-            echo "                 e.g. --only omp,opencode"
+            echo "                 e.g. --only omp,pi"
             echo "  --harness      Shortcut for the agent harness configs"
-            echo "                 (omp opencode pi)"
+            echo "                 (omp pi)"
             echo "  --editor       Shortcut for nvim vim"
             echo "  --shell        Shortcut for zsh tmux"
             echo "  --all          Stow every package (the default)"
@@ -363,7 +363,6 @@ setup_mise() {
         make@latest \
         neovim@stable \
         vim@latest \
-        opencode@latest \
         pi@latest
 
     ok "mise tools installed"
@@ -381,7 +380,7 @@ setup_mise() {
     fi
 
     # codebase-memory-mcp is enabled by default in every harness's MCP config
-    # (omp, opencode, pi, Claude Code), so it must exist or each one logs
+    # (omp, pi, Claude Code), so it must exist or each one logs
     # a spawn failure on startup. It is a plain npm package, installed globally
     # through mise's node so the binary lands on PATH as `codebase-memory-mcp`.
     if ! has_cmd codebase-memory-mcp; then
@@ -431,12 +430,6 @@ post_install_checks() {
     if [[ ! -f "$HOME/.zshenv.local" ]]; then
         info "creating ~/.zshenv.local from the tracked example"
         cp "$DOTFILES_REPO/zsh/.zshenv.local.example" "$HOME/.zshenv.local"
-    fi
-
-    # Validate JSON configs
-    if has_cmd jq && [[ -f "$DOTFILES_REPO/opencode/.config/opencode/oh-my-openagent.json" ]]; then
-        jq empty "$DOTFILES_REPO/opencode/.config/opencode/oh-my-openagent.json" && \
-            ok "oh-my-openagent.json valid"
     fi
 
     # Fold hazard: tracked stow packages whose target dir also holds app state
@@ -495,7 +488,6 @@ main() {
                     tmux zsh \
                     ripgrep fd shellcheck jq \
                     fzf lazygit
-                # Bun (OpenCode dependency)
                 if ! has_cmd bun; then
                     info "installing Bun"
                     curl -fsSL https://bun.sh/install | bash
@@ -545,7 +537,7 @@ main() {
     if $SYNC_ONLY; then
         info "skipping toolchain setup (--sync-only)"
     else
-        # 4. mise (node, yarn, make, neovim, vim, opencode, pi)
+        # 4. mise (node, yarn, make, neovim, vim, pi)
         setup_mise
 
         # 5. Oh My Zsh
@@ -591,11 +583,11 @@ main() {
           chsh -s "$(which zsh)"
 
       • Install platform-specific agents:
-          macOS:  brew install omp opencode
-          Arch:   yay -S omp-bin opencode-cli-bin
+          macOS:  brew install omp
+          Arch:   yay -S omp-bin
           Debian: install from respective package managers
 
-      • For OMP/OpenCode, the config assumes the OpenCode Go endpoint.
+      • For OMP, the config assumes the OpenCode Go endpoint.
         Set OPENCODE_API_KEY either in ~/.zshenv.local or in `pass`:
           pass insert <group>/OPENCODE_API_KEY
         zsh/.zsh-pass-env exports any pass entry whose filename is an

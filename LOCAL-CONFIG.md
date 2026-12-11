@@ -24,7 +24,6 @@ file to read, nothing to create.
 
 How the shell reaches these stores is covered in
 [`docs/secrets.md`](./docs/secrets.md).
-| Stow destinations the skills CLI writes | `~/.config/opencode/skills/` | Links into another repo |
 | Claude Code settings | `~/.claude/settings.json`, `~/.claude.json` | Rewritten by the CLI; deployed by `claude/install.sh` |
 
 The repo reaches the gateway only by URL (`models.yml`), and only through that
