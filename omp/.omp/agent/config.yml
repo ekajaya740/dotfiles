@@ -10,7 +10,7 @@ modelRoles:
   task: console-ollama-cloud/deepseek-v4.1-flash
   advisor: console-ollama-cloud/deepseek-v4.1-flash
   vision: console-ollama-cloud/deepseek-v4.1-flash
-defaultThinkingLevel: auto
+defaultThinkingLevel: max
 steeringMode: one-at-a-time
 followUpMode: one-at-a-time
 interruptMode: immediate

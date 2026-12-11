@@ -392,6 +392,10 @@ as `<provider>/<model-id>`; ids are flat on the wire.
 | advisor | `console-ollama-cloud/deepseek-v4.1-flash` | Advice / review |
 | vision | `console-ollama-cloud/deepseek-v4.1-flash` | Image-capable fallback |
 
+**DeepSeek runs at max reasoning by default.** `defaultThinkingLevel: max` in
+`omp/.omp/agent/config.yml`; every role in the table below is a DeepSeek model,
+so every agent turn requests the maximum thinking level the model supports.
+
 **This table mirrors `modelRoles` in `omp/.omp/agent/config.yml` — that file is the
 source of truth.** Update this table in the same commit as any `modelRoles`
 change, or it drifts. `scripts/validate.sh` now fails if a role names a provider
