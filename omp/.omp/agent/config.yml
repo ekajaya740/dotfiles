@@ -19,7 +19,10 @@ display:
   tabWidth: 4
 compaction:
   enabled: true
-  thresholdPercent: 70
+  # Fixed trigger, not a share of the window: compaction starts at 400k
+  # whichever model a role rides, and omp caps it to window minus reserve
+  # for models that declare less.
+  thresholdTokens: 400000
   keepRecentTokens: 30000
 retry:
   networkOnly: true

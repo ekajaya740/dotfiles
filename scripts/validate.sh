@@ -130,10 +130,10 @@ else:
         if str(roles.get(role, '')) != expected_role_model:
             problems.append('omp modelRoles.%s must point at %s (got %r)'
                             % (role, expected_role_model, roles.get(role)))
-    threshold = (cfg.get('compaction') or {}).get('thresholdPercent')
-    if not isinstance(threshold, int) or threshold > 70:
-        problems.append('omp compaction.thresholdPercent must be <= 70 '
-                        '(got %r) - compaction then fires far too late'
+    threshold = (cfg.get('compaction') or {}).get('thresholdTokens')
+    if threshold != 400000:
+        problems.append('omp compaction.thresholdTokens must be 400000 '
+                        '(got %r) - the context budget is pinned at 400k'
                         % (threshold,))
 
 # omp models.yml: every entry needs a real window and a complete cost block, or
