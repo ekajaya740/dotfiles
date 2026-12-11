@@ -634,7 +634,9 @@ that `CLAUDE_CODE_MAX_CONTEXT_TOKENS` used to hide. Keep a gateway base URL out
 of this file unless the user asks for it explicitly.
 
 `settings.json` therefore carries only non-model keys: `enabledPlugins`,
-`extraKnownMarketplaces`, `skipDangerousModePermissionPrompt`, and `$schema`.
+`extraKnownMarketplaces`, `skipDangerousModePermissionPrompt`, `attribution`,
+and `$schema`. `attribution` is blank for commits and PRs and disables the
+session link, so Claude adds no byline or trailer to git output.
 (`statusLine` went with the `jev-router` statusline hook.) `claude/install.sh`
 **deletes** the retired model keys rather
 than unioning them in, so a stale `env`/`apiKeyHelper` cannot survive a
