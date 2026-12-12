@@ -12,6 +12,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **omp's judge role is Jev 1.14 on OpenCode Go.** `modelRoles.judge` now
+  points at `opencode/jev-1.14`; the model is declared in `models.yml` with the
+  `typesafe` judgment API and a `/go/systemone` base URL, so the wire posts
+  `/inference/go/systemone/v1/systemone`. It replaces the implicit tiny/smol
+  fallback that made judge calls use a chat model.
 - **DeepSeek Harness is tracked again, as a deployed package.** `dsh/` ships
   the profile config for the `desktop` profile (the Tauri and official desktop
   apps) and the `web` profile (`dsh web`), plus `dsh/install.sh`, which installs

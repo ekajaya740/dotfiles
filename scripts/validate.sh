@@ -130,6 +130,11 @@ else:
         if str(roles.get(role, '')) != expected_role_model:
             problems.append('omp modelRoles.%s must point at %s (got %r)'
                             % (role, expected_role_model, roles.get(role)))
+    # The judge is a decisions model, not chat: pin it by value too so a role
+    # edit cannot silently fall back to the tiny/smol chat model.
+    if str(roles.get('judge', '')) != 'opencode/jev-1.14':
+        problems.append('omp modelRoles.judge must point at '
+                        'opencode/jev-1.14 (got %r)' % (roles.get('judge'),))
     threshold = (cfg.get('compaction') or {}).get('thresholdTokens')
     if threshold != 400000:
         problems.append('omp compaction.thresholdTokens must be 400000 '

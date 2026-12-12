@@ -373,7 +373,7 @@ have costs nothing until used.
 
 ### Model Configuration
 
-All AI model traffic rides the **Ollama Cloud Console connection** first: the
+All chat traffic rides the **Ollama Cloud Console connection** first: the
 OpenAI-compatible endpoint `https://opencode.ai/inference/custom/conn_...`,
 declared as `console-ollama-cloud`, with **OpenCode Go**
 (`https://opencode.ai/inference/go/openai/v1`) kept as the fallback provider.
@@ -394,10 +394,15 @@ as `<provider>/<model-id>`; ids are flat on the wire.
 | task | `console-ollama-cloud/deepseek-v4.1-flash` | Subagent dispatch |
 | advisor | `console-ollama-cloud/deepseek-v4.1-flash` | Advice / review |
 | vision | `console-ollama-cloud/deepseek-v4.1-flash` | Image-capable fallback |
+| judge | `opencode/jev-1.14` | Typed decisions (eval judge, TTSR, find) |
 
 **DeepSeek runs at max reasoning by default.** `defaultThinkingLevel: max` in
-`omp/.omp/agent/config.yml`; every role in the table below is a DeepSeek model,
+`omp/.omp/agent/config.yml`; every chat role in the table is a DeepSeek model,
 so every agent turn requests the maximum thinking level the model supports.
+`judge` is the exception: Jev decides, it does not chat. It rides the OpenCode
+Go System One route (`/inference/go/systemone`), where omp's `typesafe` wire
+posts `/v1/systemone`; the model-level base URL in `models.yml` supplies the
+prefix.
 
 **This table mirrors `modelRoles` in `omp/.omp/agent/config.yml` — that file is the
 source of truth.** Update this table in the same commit as any `modelRoles`

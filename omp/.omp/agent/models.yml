@@ -52,6 +52,21 @@ providers:
           cacheWrite: 0
         contextWindow: 1048576
         maxTokens: 65536
+      # Judgment model, not chat. omp's `typesafe` wire appends /v1/systemone,
+      # so this model-level baseUrl stops at /go/systemone. OpenCode Go bills
+      # it against the subscription; the list price is metadata only.
+      - id: jev-1.14
+        api: typesafe
+        baseUrl: https://opencode.ai/inference/go/systemone
+        name: Jev 1.14
+        reasoning: false
+        input: [text, image]
+        cost:
+          input: 0.042
+          output: 0
+          cacheRead: 0
+          cacheWrite: 0
+        contextWindow: 64000
   # Console BYOK: Ollama Cloud connected to the OpenCode workspace and served
   # by its Providers API URL. The gateway holds the Ollama credential and adds
   # it per request; this block only authenticates to the gateway with the
