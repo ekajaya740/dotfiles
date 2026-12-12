@@ -1,0 +1,16 @@
+# ai-session-archive.timer — run the local AI-session snapshot daily at 16:00.
+#
+# Persistent=true catches up after a missed run. Logs:
+# journalctl --user -u ai-session-archive
+[Unit]
+Description=Daily AI session archive
+Documentation=file:%h/dotfiles/dsh/README.md
+
+[Timer]
+OnCalendar=*-*-* 16:00:00
+Persistent=true
+AccuracySec=1s
+Unit=ai-session-archive.service
+
+[Install]
+WantedBy=timers.target

@@ -297,6 +297,38 @@ deploy_daemon() {
     fi
 }
 
+deploy_archive() {
+    local src dst mode spec rest
+
+    for spec in \
+        "$REPO_DIR/dsh/bin/ai-session-archive:$HOME/.local/bin/ai-session-archive:755" \
+        "$REPO_DIR/dsh/bin/ai-session-notion.py:$HOME/.local/bin/ai-session-notion.py:755" \
+        "$REPO_DIR/dsh/systemd/ai-session-archive.service:$HOME/.config/systemd/user/ai-session-archive.service:644" \
+        "$REPO_DIR/dsh/systemd/ai-session-archive.timer:$HOME/.config/systemd/user/ai-session-archive.timer:644"; do
+        src="${spec%%:*}"
+        rest="${spec#*:}"
+        dst="${rest%:*}"
+        mode="${rest##*:}"
+
+        if [[ -f $dst ]] && cmp -s "$src" "$dst" && ! $UPDATE; then
+            ok "$(basename "$dst") up to date"
+        elif $CHECK; then
+            echo "  [dry-run] copy $src -> $dst"
+        else
+            mkdir -p "$(dirname "$dst")"
+            cp "$src" "$dst"
+            chmod "$mode" "$dst"
+            ok "deployed $(basename "$dst")"
+        fi
+    done
+
+    if $CHECK; then
+        echo "  [dry-run] systemctl --user daemon-reload"
+    elif command -v systemctl >/dev/null 2>&1; then
+        systemctl --user daemon-reload || warn "systemctl --user daemon-reload failed"
+    fi
+}
+
 case "$(uname -s)" in
     Linux) install_linux ;;
     Darwin) install_macos ;;
@@ -310,10 +342,12 @@ deploy_config desktop
 deploy_config web
 deploy_env_example
 deploy_daemon
+deploy_archive
 
 if ! $CHECK; then
     echo
     info "first launch downloads the Harness runtime; sign in with a DeepSeek"
     info "account or put OPENCODE_API_KEY in ~/.config/dsh/env (mode 600)."
     info "web daemon (optional): systemctl --user enable --now dsh-web, then dsh-web-url"
+    info "session archive (optional): systemctl --user enable --now ai-session-archive.timer"
 fi

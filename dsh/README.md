@@ -36,6 +36,9 @@ installed.
 | `dsh/.dsh/profiles/desktop/cordis.patch.yml` | `~/.dsh/profiles/desktop/cordis.patch.yml` (desktop apps) |
 | `dsh/.dsh/profiles/web/cordis.patch.yml` | `~/.dsh/profiles/web/cordis.patch.yml` (`dsh web` CLI) |
 | `dsh/.config/dsh/env.example` | `~/.config/dsh/env.example` |
+| `dsh/bin/ai-session-archive` | `~/.local/bin/ai-session-archive` (session snapshot) |
+| `dsh/bin/ai-session-notion.py` | `~/.local/bin/ai-session-notion.py` (Notion summary writer) |
+| `dsh/systemd/ai-session-archive.{service,timer}` | `~/.config/systemd/user/` (daily timer) |
 
 The live `~/.config/dsh/env` (mode 600) and everything else under `~/.dsh`
 (sessions, storages, credentials) are machine-local and never tracked.
@@ -80,6 +83,37 @@ contend on storages.
 The unit does not force a permission mode. To let the daemon skip tool
 approvals, set `DSH_PERMISSION_MODE=danger-full-access` in `~/.config/dsh/env`
 (machine-local); never put it in the tracked unit.
+
+## Periodic session archive
+
+`dsh/systemd/ai-session-archive.timer` runs `dsh/bin/ai-session-archive` daily
+at 16:00. Each run extracts every installed assistant into a staging directory,
+keeps only conversations started that day, appends the unseen ones to that
+day's archive, and rebuilds `ALL_CONVERSATIONS.jsonl` from the per-source files
+(never from the previous combined file). It writes a metadata-only
+`summary.json`. The Notion step receives only the new batch and writes one
+portable transcript note per harness, with code-block transcripts; a later batch
+is a new note, never an update. The first batch is the `Initial notes —
+YYYY-MM-DD` index linking to its harness notes. The newest `AI_ARCHIVE_KEEP`
+days (default 30) are kept; `latest` points at the newest day. The filter uses
+the conversation start date, so a session started after the 16:00 run is not
+retroactively archived.
+
+Extraction is local (no model); the only remote call is the Notion notes. Each
+harness note carries that harness's conversations in full, never the local
+corpus path. Output lives outside
+the fetched toolkit checkout, so it never pollutes that repository's working
+tree. The Notion token comes from `pass agents/NOTION_API_TOKEN` (or
+`NOTION_API_TOKEN`). `dsh/install.sh` deploys the script and units but does not enable
+them:
+
+```sh
+systemctl --user enable --now ai-session-archive.timer
+journalctl --user -u ai-session-archive
+```
+
+Override `AI_DATA_EXTRACTION_HOME`, `AI_ARCHIVE_ROOT`, or `AI_ARCHIVE_KEEP` in
+`~/.config/ai-session-archive.env` (machine-local, optional).
 
 ## Commands
 

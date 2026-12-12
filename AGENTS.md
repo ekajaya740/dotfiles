@@ -731,6 +731,17 @@ serves the same web UI the desktop app embeds; the app keeps its own core and
 falls back to a higher port when the daemon owns 3080. Both use `~/.dsh`, so run
 one at a time.
 
+A companion timer, `dsh/systemd/ai-session-archive.{service,timer}`, snapshots
+local assistant sessions daily at 16:00 into `~/.local/share/ai-session-archive/`
+via `dsh/bin/ai-session-archive`. Each run keeps only conversations started that
+day, appends unseen ones to the day's archive, and rebuilds the combined corpus
+from the per-source files; the newest 30 days are kept. It writes one portable
+transcript note per harness to Notion (AI Distill) through
+`dsh/bin/ai-session-notion.py`; each note carries one harness's conversations in
+full as code blocks and never the local corpus path. The first batch is the
+`Initial notes — YYYY-MM-DD` index; later batches are new notes, never updates.
+`install.sh` deploys it but does not enable it.
+
 ## Neovim Plugin Notes
 
 - **Mason**: Use `mason-org/mason.nvim` (renamed from `williamboman/mason.nvim`)

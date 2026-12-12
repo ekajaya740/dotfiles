@@ -1,0 +1,20 @@
+# ai-session-archive.service — snapshot local AI assistant sessions.
+#
+# Deployed by dsh/install.sh, not enabled. The timer runs it daily; run it by
+# hand with `systemctl --user start ai-session-archive`.
+#
+# The snapshot lives under ~/.local/share/ai-session-archive/. A portable transcript
+# note per harness is written to Notion for the batch; no local corpus path is included.
+[Unit]
+Description=Archive AI coding-assistant sessions
+Documentation=file:%h/dotfiles/dsh/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/ai-session-archive.env
+ExecStart=%h/.local/bin/ai-session-archive
+Nice=10
+IOSchedulingClass=idle
+UMask=0077

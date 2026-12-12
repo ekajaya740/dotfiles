@@ -1,0 +1,308 @@
+#!/usr/bin/env bash
+# ai-session-archive — snapshot the AI sessions created on one day.
+#
+# Each run extracts into a staging directory, keeps only conversations whose
+# start date is today, and appends the unseen ones to the day's archive. The
+# day directory is cumulative for that day and deduplicated by
+# source|session|branch, so reruns add nothing twice. Staging is deleted after
+# filtering; the archive does not keep a full corpus snapshot per run.
+#
+#   <root>/<YYYY-MM-DD>/extracted_data/<source>_conversations.jsonl
+#   <root>/<YYYY-MM-DD>/extracted_data/ALL_CONVERSATIONS.jsonl
+#   <root>/<YYYY-MM-DD>/summary.json
+#   <root>/notion-pages.json
+#
+# The only remote call is the Notion transcript note; this script calls no
+# model or LLM endpoint.
+set -euo pipefail
+
+TOOLKIT="${AI_DATA_EXTRACTION_HOME:-$HOME/.local/share/ai-data-extraction}"
+ARCHIVE_ROOT="${AI_ARCHIVE_ROOT:-${XDG_DATA_HOME:-$HOME/.local/share}/ai-session-archive}"
+KEEP="${AI_ARCHIVE_KEEP:-30}"
+
+umask 077
+
+log() {
+    printf '%s %s\n' "$(date +%Y-%m-%dT%H:%M:%S%z)" "$*"
+}
+
+if [[ ! -f "$TOOLKIT/extract_all.sh" ]]; then
+    log "error: toolkit not found at $TOOLKIT"
+    exit 1
+fi
+
+if ! [[ "$KEEP" =~ ^[0-9]+$ ]] || (( KEEP < 1 )); then
+    log "error: AI_ARCHIVE_KEEP must be a positive integer"
+    exit 1
+fi
+
+mkdir -p "$ARCHIVE_ROOT"
+lock="$ARCHIVE_ROOT/.lock"
+if ! mkdir "$lock" 2>/dev/null; then
+    pid="$(cat "$lock/pid" 2>/dev/null || true)"
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+        log "already running as pid $pid; exit"
+        exit 0
+    fi
+    rm -rf "$lock"
+    mkdir "$lock"
+fi
+printf '%s\n' "$$" >"$lock/pid"
+
+day="$(date +%Y-%m-%d)"
+day_dir="$ARCHIVE_ROOT/$day"
+data="$day_dir/extracted_data"
+stage="$ARCHIVE_ROOT/.stage.$$"
+batch="$day_dir/.batch"
+mkdir -p "$stage/work" "$data"
+
+helper="$(cd "$(dirname "$0")" && pwd)/ai-session-notion.py"
+if [[ -f "$batch/run-id" ]] && compgen -G "$batch/*.jsonl" >/dev/null; then
+    pending_run="$(cat "$batch/run-id")"
+    log "retrying pending Notion batch $pending_run"
+    if ! python3 "$helper" "$batch" "$ARCHIVE_ROOT/notion-pages.json" "$day" "$pending_run"; then
+        log "error: pending Notion batch still failing; kept at $batch"
+        exit 1
+    fi
+    rm -rf "$batch"
+fi
+
+rm -rf "$batch"
+mkdir -p "$batch"
+
+cleanup() {
+    rm -rf "$stage"
+    rm -rf "$lock"
+}
+trap cleanup EXIT
+
+log "archiving $day into $day_dir"
+
+shopt -s nullglob
+scripts=("$TOOLKIT"/extract_*.py "$TOOLKIT"/extract_all.sh)
+if (( ${#scripts[@]} == 0 )); then
+    log "error: no extractor scripts under $TOOLKIT"
+    exit 1
+fi
+for script in "${scripts[@]}"; do
+    ln -s "$script" "$stage/work/$(basename "$script")"
+done
+
+if ! ( cd "$stage/work" && bash ./extract_all.sh ) >"$stage/extract.log" 2>&1; then
+    log "error: extraction failed; see $stage/extract.log"
+    exit 1
+fi
+
+new_count="$(python3 - "$stage/work/extracted_data" "$data" "$day" "$batch" <<'PY'
+import datetime
+import glob
+import json
+import os
+import sys
+
+stage, day_dir, day, batch_dir = sys.argv[1:5]
+os.makedirs(day_dir, exist_ok=True)
+os.makedirs(batch_dir, exist_ok=True)
+
+existing = set()
+for path in sorted(glob.glob(os.path.join(day_dir, "*.jsonl"))):
+    if os.path.basename(path).startswith("ALL_CONVERSATIONS"):
+        continue
+    with open(path, encoding="utf-8") as handle:
+        for line in handle:
+            if not line.strip():
+                continue
+            record = json.loads(line)
+            existing.add(
+                (record.get("source"), record.get("session_id"), record.get("branch_id"))
+            )
+
+handles = {}
+batch_handles = {}
+new = 0
+try:
+    for path in sorted(glob.glob(os.path.join(stage, "*.jsonl"))):
+        base = os.path.basename(path)
+        if base.startswith("ALL_CONVERSATIONS"):
+            continue
+        source = base.split("_conversations_")[0]
+        with open(path, encoding="utf-8") as handle:
+            for line in handle:
+                if not line.strip():
+                    continue
+                record = json.loads(line)
+                key = (record.get("source"), record.get("session_id"), record.get("branch_id"))
+                if key in existing:
+                    continue
+                value = record.get("created_at")
+                date = None
+                if isinstance(value, (int, float)) and value > 0:
+                    date = datetime.datetime.fromtimestamp(value / 1000).date().isoformat()
+                elif isinstance(value, str) and len(value) >= 10:
+                    try:
+                        date = datetime.date.fromisoformat(value[:10]).isoformat()
+                    except ValueError:
+                        pass
+                if not date:
+                    value = record.get("updated_at")
+                    if isinstance(value, str) and len(value) >= 10:
+                        try:
+                            date = datetime.date.fromisoformat(value[:10]).isoformat()
+                        except ValueError:
+                            pass
+                if not date:
+                    for message in record.get("messages") or []:
+                        stamp = message.get("timestamp")
+                        if stamp:
+                            date = str(stamp)[:10]
+                            break
+                if date != day:
+                    continue
+                output = os.path.join(day_dir, f"{source}_conversations.jsonl")
+                if output not in handles:
+                    handles[output] = open(output, "a", encoding="utf-8")
+                handles[output].write(json.dumps(record, ensure_ascii=False) + "\n")
+                batch_output = os.path.join(batch_dir, f"{source}_conversations.jsonl")
+                if batch_output not in batch_handles:
+                    batch_handles[batch_output] = open(batch_output, "a", encoding="utf-8")
+                batch_handles[batch_output].write(json.dumps(record, ensure_ascii=False) + "\n")
+                existing.add(key)
+                new += 1
+finally:
+    for handle in handles.values():
+        handle.close()
+    for handle in batch_handles.values():
+        handle.close()
+print(new)
+PY
+)"
+
+if (( new_count == 0 )); then
+    if ! compgen -G "$data/*.jsonl" >/dev/null; then
+        log "no conversations for $day"
+        exit 0
+    fi
+    log "no new conversations for $day; refreshing the daily summary"
+else
+    log "added $new_count new conversation(s) for $day"
+fi
+
+sources=()
+for file in "$data"/*.jsonl; do
+    [[ "$file" == */ALL_CONVERSATIONS* ]] && continue
+    sources+=("$file")
+done
+for file in "$data"/ALL_CONVERSATIONS*.jsonl; do
+    rm -f "$file"
+done
+cat "${sources[@]}" >"$data/ALL_CONVERSATIONS.jsonl"
+
+python3 - "$day_dir" <<'PY'
+import datetime
+import glob
+import json
+import os
+import sys
+
+day_dir = sys.argv[1]
+data = os.path.join(day_dir, "extracted_data")
+files = [
+    path
+    for path in sorted(glob.glob(os.path.join(data, "*.jsonl")))
+    if not os.path.basename(path).startswith("ALL_CONVERSATIONS")
+]
+
+total_conversations = 0
+total_messages = 0
+total_bytes = 0
+sources = {}
+
+for path in files:
+    conversations = 0
+    messages = 0
+    roles = {}
+    dates = []
+    with open(path, encoding="utf-8") as handle:
+        for line in handle:
+            if not line.strip():
+                continue
+            record = json.loads(line)
+            conversations += 1
+            turns = record.get("messages") or []
+            messages += len(turns)
+            for turn in turns:
+                role = turn.get("role", "unknown")
+                roles[role] = roles.get(role, 0) + 1
+            for key in ("created_at", "updated_at"):
+                value = record.get(key)
+                if isinstance(value, (int, float)) and value > 0:
+                    dates.append(datetime.datetime.fromtimestamp(value / 1000).date())
+                elif isinstance(value, str) and len(value) >= 10:
+                    try:
+                        dates.append(datetime.date.fromisoformat(value[:10]))
+                    except ValueError:
+                        pass
+    size = os.path.getsize(path)
+    source = os.path.basename(path).removesuffix("_conversations.jsonl")
+    sources[source] = {
+        "file": os.path.basename(path),
+        "conversations": conversations,
+        "messages": messages,
+        "roles": roles,
+        "bytes": size,
+        "date_first": str(min(dates)) if dates else None,
+        "date_last": str(max(dates)) if dates else None,
+    }
+    total_conversations += conversations
+    total_messages += messages
+    total_bytes += size
+
+summary = {
+    "run": os.path.basename(day_dir),
+    "generated_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+    "conversations": total_conversations,
+    "messages": total_messages,
+    "bytes": total_bytes,
+    "sources": sources,
+}
+with open(os.path.join(day_dir, "summary.json"), "w", encoding="utf-8") as handle:
+    json.dump(summary, handle, indent=2, sort_keys=True)
+    handle.write("\n")
+print(
+    f"summary: {total_conversations:,} conversations, "
+    f"{total_messages:,} messages, {total_bytes / 1024 / 1024:.1f} MiB"
+)
+PY
+
+if (( new_count == 0 )); then
+    rm -rf "$batch"
+    log "notion: no new batch"
+else
+    run_id="$(date +%H%M%S)"
+    printf '%s\n' "$run_id" >"$batch/run-id"
+    if ! python3 "$helper" "$batch" "$ARCHIVE_ROOT/notion-pages.json" "$day" "$run_id"; then
+        log "error: Notion transcript write failed; batch kept at $batch"
+        exit 1
+    fi
+    rm -rf "$batch"
+fi
+
+days=()
+for path in "$ARCHIVE_ROOT"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/; do
+    [[ -d "$path" ]] || continue
+    days+=("$(basename "$path")")
+done
+mapfile -t days < <(printf '%s\n' "${days[@]}" | sort)
+if (( ${#days[@]} > KEEP )); then
+    for old in "${days[@]:0:${#days[@]}-KEEP}"; do
+        log "pruning $old"
+        rm -rf -- "${ARCHIVE_ROOT:?}/$old"
+    done
+fi
+
+if [[ -e "$ARCHIVE_ROOT/latest" && ! -L "$ARCHIVE_ROOT/latest" ]]; then
+    log "error: $ARCHIVE_ROOT/latest exists and is not a symlink"
+    exit 1
+fi
+ln -sfn "$day_dir" "$ARCHIVE_ROOT/latest"
+log "done: $day_dir"
