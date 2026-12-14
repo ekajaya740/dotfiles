@@ -146,7 +146,7 @@ else:
 # EVERY provider, not just one: a provider added later with no cost block is
 # priced at $0 and one with no window compacts on a fiction — both invisible
 # while the check was single-provider. Windows are per-model now (the gateway
-# serves 128k to 1M), so only "declared and positive" is asserted.
+# serves 128k to 1M), so only declared, positive values are asserted.
 try:
     models = yaml.safe_load(open('omp/.omp/agent/models.yml')) or {}
     providers = models.get('providers') or {}
