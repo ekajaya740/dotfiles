@@ -761,7 +761,11 @@ inside Neovim: `<leader>rr` on a request, `<leader>rl` for the last one. The
 config lives in `nvim/.config/nvim/`; the full syntax guide, command table and
 env-file workflow are in [docs/rest-nvim.md](./docs/rest-nvim.md).
 
-## Ponytail — Lazy Senior Dev Mode
+## Lazy Senior Dev Mode
+
+The ponytail add-on used to inject these rules into harness sessions; it was
+removed from the harness on 2026-12-14. They stay here as this repo's coding
+stance, including the `ponytail:` comment convention.
 
 You are a lazy senior developer. Lazy means efficient, not careless. The best code is the code never written.
 
