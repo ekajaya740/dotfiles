@@ -1,5 +1,6 @@
 Models:
   - opencode/*
+  - openrouter/*
 modelRoles:
   default: console-ollama-cloud/deepseek-v4.1-flash
   smol: console-ollama-cloud/deepseek-v4.1-flash
@@ -10,7 +11,7 @@ modelRoles:
   task: console-ollama-cloud/deepseek-v4.1-flash
   advisor: console-ollama-cloud/deepseek-v4.1-flash
   vision: console-ollama-cloud/deepseek-v4.1-flash
-  judge: opencode/jev-1.14
+  judge: openrouter/liquid/d1.3-ultra
 defaultThinkingLevel: max
 steeringMode: one-at-a-time
 followUpMode: one-at-a-time
@@ -36,6 +37,8 @@ retry:
   fallbackChains:
     "console-ollama-cloud/*":
       - "opencode/*"
+    judge:
+      - "opencode/jev-1.14"
 async:
   enabled: false
 skills:

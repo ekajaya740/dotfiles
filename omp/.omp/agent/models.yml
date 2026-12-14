@@ -52,9 +52,10 @@ providers:
           cacheWrite: 0
         contextWindow: 1048576
         maxTokens: 65536
-      # Judgment model, not chat. omp's `typesafe` wire appends /v1/systemone,
-      # so this model-level baseUrl stops at /go/systemone. OpenCode Go bills
-      # it against the subscription; the list price is metadata only.
+      # Judge fallback for the OpenRouter decision model: omp's `typesafe`
+      # wire appends /v1/systemone, so this model-level baseUrl stops at
+      # /go/systemone. OpenCode Go bills it against the subscription; the list
+      # price is metadata only.
       - id: jev-1.14
         api: typesafe
         baseUrl: https://opencode.ai/inference/go/systemone
@@ -67,6 +68,15 @@ providers:
           cacheRead: 0
           cacheWrite: 0
         contextWindow: 64000
+  # OpenRouter. Chat models ride the OpenAI-compatible endpoint; decision
+  # models (output modality `decisions`) are served by /api/alpha/decisions and
+  # omp picks that wire per model from the dynamic catalog. No models are
+  # declared here on purpose: omp fetches them from /api/v1/models with the key.
+  openrouter:
+    baseUrl: https://openrouter.ai/api/v1
+    api: openai-completions
+    apiKey: OPENROUTER_API_KEY
+    authHeader: true
   # Console BYOK: Ollama Cloud connected to the OpenCode workspace and served
   # by its Providers API URL. The gateway holds the Ollama credential and adds
   # it per request; this block only authenticates to the gateway with the

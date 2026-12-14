@@ -394,15 +394,19 @@ as `<provider>/<model-id>`; ids are flat on the wire.
 | task | `console-ollama-cloud/deepseek-v4.1-flash` | Subagent dispatch |
 | advisor | `console-ollama-cloud/deepseek-v4.1-flash` | Advice / review |
 | vision | `console-ollama-cloud/deepseek-v4.1-flash` | Image-capable fallback |
-| judge | `opencode/jev-1.14` | Typed decisions (eval judge, TTSR, find) |
+| judge | `openrouter/liquid/d1.3-ultra` | Typed decisions (eval judge, TTSR, find) |
 
 **DeepSeek runs at max reasoning by default.** `defaultThinkingLevel: max` in
 `omp/.omp/agent/config.yml`; every chat role in the table is a DeepSeek model,
 so every agent turn requests the maximum thinking level the model supports.
-`judge` is the exception: Jev decides, it does not chat. It rides the OpenCode
-Go System One route (`/inference/go/systemone`), where omp's `typesafe` wire
-posts `/v1/systemone`; the model-level base URL in `models.yml` supplies the
-prefix.
+`judge` is the exception: d1.3-ultra decides, it does not chat. It is a
+Decisions-API model on OpenRouter (`/api/alpha/decisions`), which omp reaches
+through the built-in `openrouter` provider and its `openrouter-decisions` wire;
+`models.yml` declares the provider, and omp loads the model from OpenRouter's
+`?output_modalities=decisions` catalog. The key is `OPENROUTER_API_KEY` — in
+`~/.zshenv.local`, a `pass` entry, or a macOS Keychain item of that name. When
+the OpenRouter call fails, `retry.fallbackChains.judge` retries on
+`opencode/jev-1.14` over the `typesafe` wire.
 
 **This table mirrors `modelRoles` in `omp/.omp/agent/config.yml` — that file is the
 source of truth.** Update this table in the same commit as any `modelRoles`
