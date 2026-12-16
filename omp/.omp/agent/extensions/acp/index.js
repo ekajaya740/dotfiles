@@ -120,9 +120,11 @@ function spawnHost(agent, cwd, onUpdate) {
 			await child.stdin.end();
 		},
 	});
+	// Hosts outlive a request: route updates to the in-flight writer.
+	const host = { sink: onUpdate, connection: null, child, close };
 	const connection = new ClientSideConnection(
 		() => ({
-			sessionUpdate: onUpdate,
+			sessionUpdate: notification => host.sink?.(notification),
 			requestPermission: async request => {
 				if (!approves(agent)) return { outcome: { outcome: "cancelled" } };
 				const options = request?.options ?? [];
@@ -132,7 +134,15 @@ function spawnHost(agent, cwd, onUpdate) {
 		}),
 		ndJsonStream(input, child.stdout),
 	);
-	return { connection, child, close };
+	host.connection = connection;
+	return host;
+}
+
+function deliver(out, notification) {
+	const update = notification?.update;
+	if (!update) return;
+	if (update.sessionUpdate === "agent_message_chunk" && update.content?.type === "text") out.text(update.content.text);
+	else if ((update.sessionUpdate === "agent_thought_chunk" || update.sessionUpdate === "agent_thought") && typeof update.content?.text === "string") out.thinking(update.content.text);
 }
 
 function dropHost(key, host) {
@@ -287,12 +297,8 @@ function register(pi, agent) {
 				const key = `${agent.provider}\0${options.sessionId ?? "single"}`;
 				const cwd = options.cwd ?? process.cwd();
 				try {
-					const host = await ensureHost(agent, key, cwd, (h, notification) => {
-						const update = notification?.update;
-						if (!update) return;
-						if (update.sessionUpdate === "agent_message_chunk" && update.content?.type === "text") out.text(update.content.text);
-						else if ((update.sessionUpdate === "agent_thought_chunk" || update.sessionUpdate === "agent_thought") && typeof update.content?.text === "string") out.thinking(update.content.text);
-					});
+					const host = await ensureHost(agent, key, cwd, (_h, notification) => deliver(out, notification));
+					host.sink = notification => deliver(out, notification);
 					touch(host);
 					await configure(host, model.id, options.reasoning);
 					const onAbort = () => {
