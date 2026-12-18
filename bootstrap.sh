@@ -407,6 +407,65 @@ setup_mise() {
     fi
 }
 
+# ── Arduino-Nvim dependencies ────────────────────────────────
+# Optional editor support: keep failures non-fatal so a laptop without the
+# Arduino toolchain still completes bootstrap. README documents the core install.
+setup_arduino() {
+    info "checking Arduino-Nvim dependencies"
+    export PATH="$HOME/.local/bin:$PATH"
+    mkdir -p "$HOME/.local/bin"
+
+    if ! has_cmd arduino-cli; then
+        case $PLATFORM in
+            arch|macos)
+                install_packages arduino-cli || warn "could not install arduino-cli"
+                ;;
+            *)
+                if ! BINDIR="$HOME/.local/bin" sh -c "$(curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh)"; then
+                    warn "could not install arduino-cli"
+                fi
+                ;;
+        esac
+    fi
+
+    if ! has_cmd arduino-language-server; then
+        case $PLATFORM in
+            arch)
+                install_packages arduino-language-server || warn "could not install arduino-language-server"
+                ;;
+            *)
+                if has_cmd go; then
+                    if ! GOBIN="$HOME/.local/bin" go install github.com/arduino/arduino-language-server@v0.7.7; then
+                        warn "could not install arduino-language-server"
+                    fi
+                else
+                    warn "go is unavailable; install arduino-language-server manually"
+                fi
+                ;;
+        esac
+    fi
+
+    if ! has_cmd clangd; then
+        case $PLATFORM in
+            arch)
+                install_packages clang || warn "could not install clangd"
+                ;;
+            debian)
+                install_packages clangd || warn "could not install clangd"
+                ;;
+            *)
+                warn "clangd is missing; install Xcode CLT or LLVM for Arduino LSP"
+                ;;
+        esac
+    fi
+
+    if has_cmd arduino-cli && has_cmd arduino-language-server && has_cmd clangd; then
+        ok "Arduino-Nvim dependencies present"
+    else
+        warn "Arduino-Nvim is configured; finish the dependencies listed in README.md"
+    fi
+}
+
 # ── neovim post-install ──────────────────────────────────────
 setup_neovim() {
     # lazy.nvim auto-installs plugins on first launch
@@ -549,6 +608,11 @@ main() {
     else
         # 4. mise (node, yarn, make, neovim, vim, pi)
         setup_mise
+
+        # 4b. Optional editor toolchain for .ino files
+        if ! $SKIP_DEPS; then
+            setup_arduino
+        fi
 
         # 5. Oh My Zsh
         setup_ohmyzsh

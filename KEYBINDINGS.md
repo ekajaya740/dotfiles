@@ -139,6 +139,20 @@ Leader: `Space`
 | `Space r l` | Normal | Run last request |
 | `Space r o` | Normal | Open result pane |
 
+### Arduino-Nvim (`.ino` buffers)
+
+| Key | Mode | Action |
+|-----|------|--------|
+| `Space a c` | Normal | Compile and verify sketch |
+| `Space a u` | Normal | Upload sketch to board |
+| `Space a r` | Normal | Upload with manual reset |
+| `Space a m` | Normal | Open serial monitor |
+| `Space a s` | Normal | Show board, port, and FQBN status |
+| `Space a l` | Normal | Open library manager |
+| `Space a g` | Normal | Set board and port |
+| `Space a p` | Normal | Select port |
+| `Space a b` | Normal | Select board |
+
 ### Completion (coc.nvim)
 
 | Key | Mode | Action |

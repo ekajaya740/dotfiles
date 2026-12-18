@@ -7,6 +7,7 @@ Everything is stowed into `$HOME` with GNU Stow, except the pieces noted below.
 
 **Neovim includes:**
 - [rest.nvim](https://github.com/rest-nvim/rest.nvim) - HTTP client for testing APIs directly from `.http` files (see [AGENTS.md](./AGENTS.md) for usage)
+- [Arduino-Nvim](https://github.com/yuukiflow/Arduino-Nvim) - compile, upload, serial monitor, library manager, and LSP for `.ino` sketches
 
 **AI harnesses** mostly ride the same **OpenCode Go** endpoint, so they share a
 model catalog (Claude Code is the exception — it keeps Anthropic's own API):
@@ -116,6 +117,15 @@ These are installed automatically via `mise use -g`:
 - `lua-language-server`, `stylua`, `shellcheck`, `shfmt`
 - `graphviz` (for `graphviz.vim`)
 - `chafa` (media preview tooling)
+- `arduino-cli`, `arduino-language-server`, `clangd` (Arduino-Nvim; on Arch: `sudo pacman -S arduino-cli arduino-language-server clang`)
+
+`bootstrap.sh` installs the Arduino tools on supported platforms; `--skip-deps`
+skips them. Configure the CLI once after installing it:
+
+```bash
+arduino-cli config init
+arduino-cli core install arduino:avr
+```
 
 ### Zsh
 
