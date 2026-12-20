@@ -710,10 +710,11 @@ Tracked config, copied by the script:
 - `dsh/.config/dsh/env.example` → `~/.config/dsh/env.example` (the live
   `~/.config/dsh/env` is machine-local, mode 600, never tracked)
 
-Both profiles use OpenCode Go through DSH's pi-ai provider row:
-`deepseek-v4.1-flash`, displayed as `DeepSeek V4.1 Flash 1214`, at `max`
-reasoning, keyed by `OPENCODE_API_KEY`. The live env file supplies that key to
-desktop launches on Linux; the zsh pass loader supplies it in a terminal.
+Both profiles use the same connection every harness here uses:
+Console/Ollama Cloud through `llm-pi-ai`, `deepseek-v4.1-flash` (displayed as
+`DeepSeek V4.1 Flash 1214`) at `max` reasoning, keyed by `OPENCODE_API_KEY`.
+The live env file supplies that key to desktop launches on Linux; the zsh pass
+loader supplies it in a terminal.
 
 ```sh
 ./dsh/install.sh --check    # what would change

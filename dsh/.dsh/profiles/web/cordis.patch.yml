@@ -2,25 +2,40 @@
 # dsh writes this file with an atomic rename, which replaces a symlink instead
 # of writing through it, so a stowed link would be severed on the first save.
 #
-# OpenCode Go is the model connection this dotfiles tree uses, and
-# OPENCODE_API_KEY is its only key. Desktop launches read it from
-# ~/.config/dsh/env (mode 600, machine-local); a terminal gets it from the zsh
-# pass loader.
+# Console / Ollama Cloud is the single model connection this dotfiles tree uses
+# (see omp/.omp/agent/models.yml). The Console connection stores the Ollama
+# credential, so OPENCODE_API_KEY is the only secret. Desktop launches read it
+# from ~/.config/dsh/env (mode 600, machine-local); a terminal gets it from the
+# zsh pass loader.
 #
-# DSH 0.3 declares the route as a pi-ai provider row. The catalog's
-# deepseek-v4.1-flash model is displayed as DeepSeek V4.1 Flash 1214 (the
-# override is display-only; the provider sends the catalog model id).
-- insert:
-    - id: llm-pi-ai-opencode-go
-      name: '@deepseek-ai/dsh-llm-pi-ai/provider'
-      config:
-        provider: opencode-go
+# llm-pi-ai declares the route by hand: a route pi-ai does not ship needs
+# `api`, `baseURL`, and a non-empty `models` list. A hand-declared model must
+# declare its input modalities and reasoning levels, or images and reasoning
+# efforts are refused locally.
+- id: llm-pi-ai
+  config:
+    providers:
+      console-ollama-cloud:
+        displayName: Ollama Cloud (Console)
         apiKeyEnv: OPENCODE_API_KEY
-        modelOverrides:
-          deepseek-v4.1-flash:
+        api: openai-completions
+        baseURL: https://opencode.ai/inference/custom/conn_01M9FEKX3XPHD5V2NK45Z43ABP
+        models:
+          - id: deepseek-v4.1-flash
             name: DeepSeek V4.1 Flash 1214
+            contextWindow: 1048576
+            maxTokens: 384000
+            input: [text, image]
+            reasoningEfforts:
+              off: null
+              minimal: minimal
+              low: low
+              medium: medium
+              high: high
+              xhigh: xhigh
+              max: max
 - id: agent-default-model
   config:
-    provider: opencode-go
+    provider: console-ollama-cloud
     model: deepseek-v4.1-flash
     reasoningEffort: max
