@@ -710,8 +710,8 @@ Tracked config, copied by the script:
 - `dsh/.config/dsh/env.example` → `~/.config/dsh/env.example` (the live
   `~/.config/dsh/env` is machine-local, mode 600, never tracked)
 
-Both profiles use the same connection every harness here uses:
-Console/Ollama Cloud through `llm-pi-ai`, `deepseek-v4.1-flash` at `max`
+Both profiles use OpenCode Go through DSH's pi-ai provider row:
+`deepseek-v4.1-flash`, displayed as `DeepSeek V4.1 Flash 1214`, at `max`
 reasoning, keyed by `OPENCODE_API_KEY`. The live env file supplies that key to
 desktop launches on Linux; the zsh pass loader supplies it in a terminal.
 
@@ -727,7 +727,7 @@ rendering remedy (the onboarding page overlapped without it), and its PATH
 blocks would dirty the stowed `~/.zshrc`. See `dsh/README.md`.
 
 The package also tracks a browser daemon: `dsh/systemd/dsh-web.service` runs
-the mise-pinned CLI (`npm:@deepseek-ai/dsh@0.2.2-rc.5`, installed by
+the mise-pinned CLI (`npm:@deepseek-ai/dsh@0.3.0-rc.4`, installed by
 `setup_mise`) on 3080 with profile `web`; `install.sh` deploys it but does not
 enable it, and `dsh/bin/dsh-web-url` prints the per-boot token URL (needed once
 per browser until the 30-day cookie expires). The daemon

@@ -15,7 +15,7 @@ model catalog (Claude Code is the exception — it keeps Anthropic's own API):
 - **oh-my-pi (OMP)** - AI coding agent for the terminal (`omp` CLI), with OpenCode Go model roles. It is also the ACP hub: Claude Code and any future Codex/Antigravity ACP adapter are registered as omp providers from `omp/.omp/agent/extensions/acp/agents.json` (see [AGENTS.md](./AGENTS.md#acp-agents))
 - **Pi** - playground harness; its only tracked config is the RTK extension. The throughput plugin (`npm:omp-throughput`) is machine-local app state, not tracked
 - **Claude Code** - stays on Anthropic's own API (no `ANTHROPIC_BASE_URL`). No plugin is wired from this repo: `jev-router`, which asked TypeSafe Jev (via OrcaRouter SystemOne) which agent and model a subagent call needed, went with the broken jev CLI (see [AGENTS.md](./AGENTS.md))
-- **DeepSeek Harness (dsh)** - desktop app per platform (community Tauri AppImage on Linux, official Apple Silicon dmg on macOS) plus the tracked `desktop`/`web` profile config; Console/Ollama Cloud route (see [AGENTS.md](./AGENTS.md#deepseek-harness-dsh))
+- **DeepSeek Harness (dsh)** - desktop app per platform (community Tauri AppImage on Linux, official Apple Silicon dmg on macOS) plus the tracked `desktop`/`web` profile config; OpenCode Go route (see [AGENTS.md](./AGENTS.md#deepseek-harness-dsh))
 - **GenOffice** - desktop document suite whose in-app agent and `genoffice mcp` server use the same gateway model (OpenCode Go) (machine-local settings; see [AGENTS.md](./AGENTS.md))
 
 ## Repository Layout
