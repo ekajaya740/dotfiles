@@ -885,3 +885,18 @@ they do, the ignore rule has been lost.
 - `~/skills` also holds symlinks into Omarchy's package-owned skills
   (`/usr/share/omarchy/default/agents/skills/…`); those are not content, so do
   not expect them to carry a license file of their own.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five canonical roles map 1:1 to labels. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout: `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.
+
