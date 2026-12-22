@@ -8,6 +8,15 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.17.0] - 2026-12-22
+
+### Changed
+
+- **dsh is web-only by default.** `bootstrap.sh` now runs
+  `dsh/install.sh --web-only`, so a fresh machine gets the web profile,
+  daemon, and session archive without the optional Tauri desktop app. Run
+  `dsh/install.sh` without `--web-only` to install the desktop app.
+
 ## [1.16.0] - 2026-12-22
 
 ### Fixed

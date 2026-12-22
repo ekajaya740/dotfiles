@@ -699,7 +699,12 @@ state into this repo. `pi` is in `STOW_NO_FOLDING`.
 DeepSeek's agent, `dsh`. The package is tracked here but **not stowed**: dsh
 rewrites `~/.dsh/profiles/<name>/cordis.patch.yml` with an atomic rename, which
 replaces a symlink instead of writing through it, so `dsh/install.sh` copies the
-config and installs the desktop app.
+config and optionally installs the desktop app.
+
+This machine is **web-only**: `bootstrap.sh` calls `dsh/install.sh --web-only`,
+so the Tauri app is not installed and only the web profile is deployed. The
+desktop install remains available with `./dsh/install.sh` or
+`./dsh/install.sh --update`.
 
 DeepSeek ships a desktop app for macOS (Apple Silicon) and Windows only, so the
 desktop app is per platform:
@@ -729,24 +734,24 @@ The live env file supplies that key to desktop launches on Linux; the zsh pass
 loader supplies it in a terminal.
 
 ```sh
-./dsh/install.sh --check    # what would change
-./dsh/install.sh            # install app if missing, deploy config if absent
-./dsh/install.sh --update   # re-download app, replace config (backs up first)
+./dsh/install.sh --check     # what would change
+./dsh/install.sh --web-only  # web config + daemon only; no desktop app
+./dsh/install.sh             # install app if missing, deploy config if absent
+./dsh/install.sh --update    # re-download app, replace config (backs up first)
 ```
 
-On Linux, keep XWayland enabled for the app (`force_xwayland`) and its CLI PATH
-integration off (`cli_link_enabled`): XWayland is the app's documented Linux
-rendering remedy (the onboarding page overlapped without it), and its PATH
-blocks would dirty the stowed `~/.zshrc`. See `dsh/README.md`.
+If the optional Linux app is installed, keep XWayland enabled (`force_xwayland`)
+and its CLI PATH integration off (`cli_link_enabled`): XWayland is the app's
+documented Linux rendering remedy (the onboarding page overlapped without it),
+and its PATH blocks would dirty the stowed `~/.zshrc`. See `dsh/README.md`.
 
 The package also tracks a browser daemon: `dsh/systemd/dsh-web.service` runs
 the mise-pinned CLI (`npm:@deepseek-ai/dsh@0.3.0-rc.4`, installed by
 `setup_mise`) on 3080 with profile `web`; `install.sh` deploys it but does not
 enable it, and `dsh/bin/dsh-web-url` prints the per-boot token URL (needed once
-per browser until the 30-day cookie expires). The daemon
-serves the same web UI the desktop app embeds; the app keeps its own core and
-falls back to a higher port when the daemon owns 3080. Both use `~/.dsh`, so run
-one at a time.
+per browser until the 30-day cookie expires). The daemon serves the same web UI
+the optional desktop app embeds; the app keeps its own core and falls back to a
+higher port when the daemon owns 3080. Both use `~/.dsh`, so run one at a time.
 
 A companion timer, `dsh/systemd/ai-session-archive.{service,timer}`, snapshots
 local assistant sessions daily at 16:00 into `~/.local/share/ai-session-archive/`

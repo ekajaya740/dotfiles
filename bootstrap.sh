@@ -483,10 +483,12 @@ setup_machine_specific() {
         bash "$DOTFILES_REPO/claude/install.sh" || warn "claude MCP merge had errors (non-fatal)"
     fi
 
-    # DeepSeek Harness: desktop app per platform + the tracked profile config.
-    # Copied, not stowed (dsh's atomic writes would sever a symlink).
+    # DeepSeek Harness: web UI + tracked profile config. This machine keeps the
+    # web daemon and skips the optional desktop app; run dsh/install.sh without
+    # --web-only when a desktop install is wanted. Copied, not stowed (dsh's
+    # atomic writes would sever a symlink).
     if [[ -f "$DOTFILES_REPO/dsh/install.sh" ]]; then
-        bash "$DOTFILES_REPO/dsh/install.sh" || warn "dsh install had errors (non-fatal)"
+        bash "$DOTFILES_REPO/dsh/install.sh" --web-only || warn "dsh install had errors (non-fatal)"
     fi
 
     # Config that lives outside this repo (a service on one host, an app's own

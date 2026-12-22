@@ -1,9 +1,13 @@
 # dsh — DeepSeek Harness
 
 Tracked config for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness),
-plus the installer for its desktop app. **Not a stow package**: dsh rewrites
-`cordis.patch.yml` with an atomic rename, and a rename replaces a symlink
-instead of writing through it, so the config is copied by `install.sh`.
+plus the installer for its optional desktop app. **Not a stow package**: dsh
+rewrites `cordis.patch.yml` with an atomic rename, and a rename replaces a
+symlink instead of writing through it, so the config is copied by `install.sh`.
+
+`bootstrap.sh` runs the installer with `--web-only`: the web UI, web profile,
+daemon, and session archive are deployed without the Tauri desktop app. The
+desktop app remains an opt-in install.
 
 ## Desktop app per platform
 
@@ -16,8 +20,9 @@ build:
 | Linux | `dsh-tauri/deepseek-harness-desktop` AppImage, pinned `0.35.3`, sha256-verified | <https://github.com/dsh-tauri/deepseek-harness-desktop> |
 | macOS | Official DeepSeek Harness `.dmg` (Apple Silicon) | <https://www.deepseek.com/en/download/> |
 
-The Tauri app is third-party code with agent access; the official macOS app is
-DeepSeek's own. Both boot the Harness core from `~/.dsh`.
+The desktop app is optional; this machine's bootstrap is web-only. The Tauri app
+is third-party code with agent access; the official macOS app is DeepSeek's own.
+Both boot the Harness core from `~/.dsh`.
 
 **Do not install the distro CLI `deepseek-dsh` alongside the Linux app.** The
 Tauri app reuses a system `dsh` when it finds one, but that CLI refuses the
@@ -41,7 +46,9 @@ installed.
 | `dsh/systemd/ai-session-archive.{service,timer}` | `~/.config/systemd/user/` (daily timer) |
 
 The live `~/.config/dsh/env` (mode 600) and everything else under `~/.dsh`
-(sessions, storages, credentials) are machine-local and never tracked.
+(sessions, storages, credentials) are machine-local and never tracked. In
+`--web-only` mode the desktop profile is not copied; the tracked file remains
+for opt-in desktop installs.
 
 ## Model route
 
@@ -119,20 +126,22 @@ Override `AI_DATA_EXTRACTION_HOME`, `AI_ARCHIVE_ROOT`, or `AI_ARCHIVE_KEEP` in
 ## Commands
 
 ```sh
-./install.sh            # install the app if missing; deploy config if absent
-./install.sh --check    # print actions, change nothing
-./install.sh --update   # re-download the app; replace deployed config (backs up first)
+./install.sh               # install the app if missing; deploy config if absent
+./install.sh --check       # print actions, change nothing
+./install.sh --update      # re-download the app; replace deployed config (backs up first)
+./install.sh --web-only    # deploy web config/daemon only; no desktop app
 ```
 
-On Linux the script installs the AppImage under
+Without `--web-only`, the script installs the Linux AppImage under
 `~/.local/opt/deepseek-harness-desktop/`, writes the launcher
 `~/.local/bin/deepseek-harness-desktop`, the desktop entry, and extracts the
 icon from the AppImage. On macOS it mounts the official dmg and copies the
 `.app` into `/Applications`.
 
-`bootstrap.sh` calls this from `setup_machine_specific`, so a fresh machine
-gets the app and config without a separate step. The first app launch downloads
-the Harness runtime and core.
+`bootstrap.sh` calls this from `setup_machine_specific` with `--web-only`, so a
+fresh machine gets the web config and daemon without the desktop app. The first
+desktop launch, when the app is installed opt-in, downloads the Harness runtime
+and core.
 
 ## Linux notes
 

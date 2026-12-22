@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────
-# dsh/install.sh — DeepSeek Harness desktop app + tracked harness config.
+# dsh/install.sh — DeepSeek Harness desktop app (optional) + tracked config.
 #
 # Platform apps:
 #   Linux  community Tauri build (dsh-tauri/deepseek-harness-desktop),
@@ -16,17 +16,20 @@
 #   ./install.sh --check    print actions, change nothing
 #   ./install.sh --update   re-download the app, replace deployed config
 #                           (an existing profile config is backed up first)
+#   ./install.sh --web-only deploy web config and daemon; skip the desktop app
 # ─────────────────────────────────────────────────────────────
 set -euo pipefail
 
 CHECK=false
 UPDATE=false
+WEB_ONLY=false
 for arg in "$@"; do
     case "$arg" in
         --check) CHECK=true ;;
         --update) UPDATE=true ;;
+        --web-only) WEB_ONLY=true ;;
         -h|--help)
-            sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *) echo "unknown option: $arg" >&2; exit 2 ;;
@@ -329,16 +332,21 @@ deploy_archive() {
     fi
 }
 
-case "$(uname -s)" in
-    Linux) install_linux ;;
-    Darwin) install_macos ;;
-    *)
-        warn "unsupported platform: $(uname -s)"
-        exit 1
-        ;;
-esac
+if $WEB_ONLY; then
+    info "web-only: skipping the desktop app and its profile"
+else
+    case "$(uname -s)" in
+        Linux) install_linux ;;
+        Darwin) install_macos ;;
+        *)
+            warn "unsupported platform: $(uname -s)"
+            exit 1
+            ;;
+    esac
 
-deploy_config desktop
+    deploy_config desktop
+fi
+
 deploy_config web
 deploy_env_example
 deploy_daemon
@@ -346,8 +354,10 @@ deploy_archive
 
 if ! $CHECK; then
     echo
-    info "first launch downloads the Harness runtime; sign in with a DeepSeek"
-    info "account or put OPENCODE_API_KEY in ~/.config/dsh/env (mode 600)."
+    if ! $WEB_ONLY; then
+        info "first launch downloads the Harness runtime; sign in with a DeepSeek"
+        info "account or put OPENCODE_API_KEY in ~/.config/dsh/env (mode 600)."
+    fi
     info "web daemon (optional): systemctl --user enable --now dsh-web, then dsh-web-url"
     info "session archive (optional): systemctl --user enable --now ai-session-archive.timer"
 fi
