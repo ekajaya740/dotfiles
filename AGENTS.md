@@ -400,7 +400,9 @@ The bridge persists each ACP `sessionId` under the omp session id in
 resumed omp session calls ACP `session/load`, so Claude replays its own history
 instead of receiving a serialized copy. If the stored session is gone, the
 bridge falls back to `session/new` and seeds the prior transcript (text, tool
-results, and tool-call names/arguments). Compaction resets use that seed.
+results, and tool-call names/arguments). Compaction resets use that seed; a
+loaded host records the `historyRewriteAt` epoch it was opened at, so a later
+compaction cannot reuse the stale native transcript.
 A cancelled prompt drops the host instead of leaving it busy; the next user
 message loads the saved session or seeds a fresh one, so it is not queued behind
 the abandoned turn. Compaction methods are pinned to `soft`, because that seed

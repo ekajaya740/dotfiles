@@ -17,6 +17,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   170k and its 136k recovery band sat below the native ACP context. Haiku now
   declares 1M. MIPS keeps its 200k default for other models and uses
   `compaction.modelThresholds: {"claude-code/haiku": "f400000"}`.
+- **Reset loaded ACP sessions at a new compaction epoch.** A loaded host now
+  records the history boundary it was opened at. A later `historyRewriteAt`
+  resets and seeds instead of reusing the pre-compaction native context.
 
 ## [1.17.4] - 2026-12-22
 

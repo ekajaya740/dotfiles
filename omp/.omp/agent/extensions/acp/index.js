@@ -330,7 +330,7 @@ function withTimeout(promise, ms, label) {
 	return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-async function openHost(agent, cwd, loadSessionId) {
+async function openHost(agent, cwd, loadSessionId, epoch) {
 	const host = spawnHost(agent, cwd);
 	host.sessionId = undefined;
 	host.modelId = undefined;
@@ -374,6 +374,7 @@ async function openHost(agent, cwd, loadSessionId) {
 		}
 		host.fresh = !loaded;
 		host.loaded = loaded;
+		host.epoch = loaded ? epoch : undefined;
 		// Claude Code starts ACP sessions in `auto`, whose classifier can deny a
 		// destructive action before the adapter sends requestPermission to the
 		// bridge. Switch the session before the first prompt; an adapter without
@@ -402,19 +403,19 @@ function trackHost(key, host) {
 	);
 }
 
-async function ensureHost(agent, key, cwd, loadSessionId) {
+async function ensureHost(agent, key, cwd, loadSessionId, epoch) {
 	let host = hosts.get(key);
 	if (host) return host;
-	host = await openHost(agent, cwd, loadSessionId);
+	host = await openHost(agent, cwd, loadSessionId, epoch);
 	hosts.set(key, host);
 	trackHost(key, host);
 	return host;
 }
 
-async function resetHost(agent, key, cwd, loadSessionId) {
+async function resetHost(agent, key, cwd, loadSessionId, epoch) {
 	const old = hosts.get(key);
 	if (old) dropHost(key, old);
-	const host = await openHost(agent, cwd, loadSessionId);
+	const host = await openHost(agent, cwd, loadSessionId, epoch);
 	hosts.set(key, host);
 	trackHost(key, host);
 	return host;
@@ -664,27 +665,28 @@ function register(pi, agent) {
 						return;
 					}
 
-					let host = await ensureHost(agent, key, cwd, storedAcp);
+					let host = await ensureHost(agent, key, cwd, storedAcp, rewriteAt);
 					if (host.busy) {
 						// A previous ACP prompt is still in flight. Start a clean session
 						// rather than queueing the new user turn behind it; loading it
 						// preserves Claude's native context when the ACP session is at
 						// the same compaction boundary.
 						const loadId = host.epoch === rewriteAt ? host.sessionId : undefined;
-						host = await resetHost(agent, key, cwd, loadId);
+						host = await resetHost(agent, key, cwd, loadId, loadId ? rewriteAt : undefined);
 					}
 					pauseIdle(host);
 					await configure(host, model.id, options.reasoning);
 					host.busy = true;
-					if (host.loaded && rewriteAt !== undefined) host.epoch = rewriteAt;
 					if (rewriteAt !== undefined && host.epoch !== rewriteAt) {
 						// omp compacted its history. Claude's ACP session still holds the
 						// pre-compaction transcript, so restart it at the new boundary.
-						host = await resetHost(agent, key, cwd);
+						host = await resetHost(agent, key, cwd, storedAcp, rewriteAt);
 						await configure(host, model.id, options.reasoning);
 						host.busy = true;
 						try {
-							await seedHost(host, context, lastUserMessage(messages).index, options.signal, "compacted", out);
+							if (host.fresh) {
+								await seedHost(host, context, lastUserMessage(messages).index, options.signal, "compacted", out);
+							}
 							host.epoch = rewriteAt;
 							host.fresh = false;
 						} catch (error) {
