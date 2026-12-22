@@ -192,9 +192,15 @@ function toolHeartbeatMs() {
 	return Number.isFinite(value) && value > 0 ? value : DEFAULT_TOOL_HEARTBEAT_MS;
 }
 
+function formatAge(ms) {
+	const seconds = Math.max(0, Math.floor(ms / 1000));
+	return seconds >= 60 ? `${Math.floor(seconds / 60)}m${String(seconds % 60).padStart(2, "0")}s` : `${seconds}s`;
+}
+
 function deliver(host, out, notification) {
 	const update = notification?.update;
 	if (!update) return;
+	host.lastActivity = Date.now();
 	if (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") {
 		// Tool work happens inside the ACP agent, so without this the omp stream
 		// looks idle while Claude runs Bash, MCP tools, or subagents.
@@ -375,6 +381,8 @@ function promptWithIdle(host, promise, ms, label) {
 		timer = setTimeout(() => rejectIdle(new Error(`${label} idle for ${ms}ms`)), ms);
 		timer.unref?.();
 	};
+	host.promptStartedAt = Date.now();
+	host.lastActivity = host.promptStartedAt;
 	host.activity = arm;
 	arm();
 	const heartbeat = setInterval(() => host.emitProgress?.(), toolHeartbeatMs());
@@ -383,6 +391,8 @@ function promptWithIdle(host, promise, ms, label) {
 		clearTimeout(timer);
 		clearInterval(heartbeat);
 		if (host.activity === arm) host.activity = undefined;
+		host.promptStartedAt = undefined;
+		host.lastActivity = undefined;
 	});
 }
 
@@ -559,13 +569,17 @@ function register(pi, agent) {
 					host.toolStartedAt = new Map();
 					host.emitProgress = () => {
 						const now = Date.now();
+						let active = 0;
 						for (const [id, status] of host.toolStatus ?? []) {
 							if (!ACTIVE_TOOL_STATUSES.has(status)) continue;
+							active += 1;
 							const title = String(host.toolTitles.get(id) ?? "tool").replace(/\s+/g, " ").trim().slice(0, 80);
 							const started = host.toolStartedAt.get(id) ?? now;
-							const seconds = Math.max(0, Math.floor((now - started) / 1000));
-							const age = seconds >= 60 ? `${Math.floor(seconds / 60)}m${String(seconds % 60).padStart(2, "0")}s` : `${seconds}s`;
-							out.thinking(`\n[${title} · ${status} · ${age}]\n`);
+							out.thinking(`\n[${title} · ${status} · ${formatAge(now - started)}]\n`);
+						}
+						if (active === 0) {
+							const since = now - (host.lastActivity ?? host.promptStartedAt ?? now);
+							if (since >= toolHeartbeatMs()) out.thinking(`\n[Claude Code · waiting for response · ${formatAge(since)}]\n`);
 						}
 					};
 					const onAbort = () => {

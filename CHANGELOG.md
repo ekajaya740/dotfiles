@@ -16,7 +16,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and when it finishes, with no heartbeat in between. The prompt watchdog is now
   paused while a tool is `pending`/`in_progress`, so a long build is not killed,
   and a status line with elapsed time is emitted every 30 seconds
-  (`ACP_TOOL_HEARTBEAT_MS`) so the UI does not look idle.
+  (`ACP_TOOL_HEARTBEAT_MS`) so the UI does not look idle. When no tool is active
+  and the model has not emitted an update, the line says `waiting for response`
+  with the elapsed wait.
 
 ## [1.17.0] - 2026-12-22
 

@@ -389,7 +389,9 @@ heartbeat between a tool's start and its completion; it re-arms when the last
 tool finishes, so a long build survives while a silent model call still fails.
 While a tool is active, the bridge emits a status line every 30 seconds
 (`ACP_TOOL_HEARTBEAT_MS`) so the UI shows elapsed progress instead of going
-silent. The 10-minute idle stop is paused for the duration of a prompt as well.
+silent. If no tool is active and the model has not sent an update, it emits a
+`waiting for response` line with the elapsed time. The 10-minute idle stop is
+paused for the duration of a prompt as well.
 
 ### Model Configuration
 
