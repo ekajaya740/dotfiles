@@ -33,6 +33,10 @@ compaction:
   # for models that declare less.
   thresholdTokens: 400000
   keepRecentTokens: 30000
+  # Haiku ACP reports a 1M window but carries a large native context. Keep its
+  # trigger below the global default without shrinking the declared window.
+  modelThresholds:
+    "claude-code/haiku": "f400000"
 retry:
   networkOnly: true
   maxRetries: 3

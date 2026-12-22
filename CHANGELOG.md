@@ -8,6 +8,15 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.17.6] - 2026-12-22
+
+### Fixed
+
+- **Global ACP compaction threshold.** Move
+  `compaction.modelThresholds: {"claude-code/haiku": "f400000"}` to the global
+  config so every MIPS worktree uses it even when its project config overrides
+  `thresholdTokens` to 200k. Remove the per-worktree uncommitted config change.
+
 ## [1.17.5] - 2026-12-22
 
 ### Fixed

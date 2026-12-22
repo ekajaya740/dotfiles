@@ -418,7 +418,10 @@ Claude Code ACP reports its context window in `usage_update.size`; the Haiku row
 now declares the reported 1M window. Do not lower it to 200k: that makes omp
 compact at 170k with a 136k recovery band while the native ACP context is
 already larger. Use `compaction.modelThresholds` for a smaller per-model trigger
-instead of shrinking the declared window.
+instead of shrinking the declared window. Keep that ACP entry in the global
+config: a project `.omp/config.yml` that sets `thresholdTokens: 200000` still
+overrides the global threshold, so a project-local model entry would have to be
+repeated in every worktree.
 
 ### Model Configuration
 
