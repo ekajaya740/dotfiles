@@ -93,14 +93,16 @@ function acpSessionKey(agent, options, context) {
 function loadAcpSession(key) {
 	if (!key) return undefined;
 	try {
-		const value = JSON.parse(readFileSync(acpStatePath(), "utf8"));
-		return typeof value?.[key] === "string" ? value[key] : undefined;
-	} catch {
-		return undefined;
-	}
+		const value = JSON.parse(readFileSync(acpStatePath(), "utf8"))?.[key];
+		if (typeof value === "string") return { sessionId: value, epoch: undefined };
+		if (value && typeof value === "object" && typeof value.sessionId === "string") {
+			return { sessionId: value.sessionId, epoch: typeof value.epoch === "number" ? value.epoch : undefined };
+		}
+	} catch {}
+	return undefined;
 }
 
-function saveAcpSession(key, sessionId) {
+function saveAcpSession(key, sessionId, epoch) {
 	if (!key || !sessionId) return;
 	try {
 		const path = acpStatePath();
@@ -110,7 +112,7 @@ function saveAcpSession(key, sessionId) {
 			const parsed = JSON.parse(readFileSync(path, "utf8"));
 			if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) state = parsed;
 		} catch {}
-		state[key] = sessionId;
+		state[key] = epoch === undefined ? sessionId : { sessionId, epoch };
 		const tmp = `${path}.${process.pid}.tmp`;
 		writeFileSync(tmp, `${JSON.stringify(state, null, 2)}\n`);
 		renameSync(tmp, path);
@@ -326,6 +328,7 @@ async function openHost(agent, cwd, loadSessionId) {
 	host.emitProgress = undefined;
 	host.activity = undefined;
 	host.epoch = undefined;
+	host.loaded = false;
 	host.fresh = true;
 	host.busy = false;
 	// An ephemeral host has no map entry to clean it up.
@@ -355,6 +358,7 @@ async function openHost(agent, cwd, loadSessionId) {
 			host.sessionId = session.sessionId;
 		}
 		host.fresh = !loaded;
+		host.loaded = loaded;
 		// Claude Code starts ACP sessions in `auto`, whose classifier can deny a
 		// destructive action before the adapter sends requestPermission to the
 		// bridge. Switch the session before the first prompt; an adapter without
@@ -595,7 +599,9 @@ function register(pi, agent) {
 				const acpKey = acpSessionKey(agent, options, context);
 				try {
 					const messages = context.messages ?? [];
-					const storedAcp = lastUserMessage(messages).index > 0 ? loadAcpSession(acpKey) : undefined;
+					const rewriteAt = latestRewriteAt(messages);
+					const stored = lastUserMessage(messages).index > 0 ? loadAcpSession(acpKey) : undefined;
+					const storedAcp = stored && stored.epoch === rewriteAt ? stored.sessionId : undefined;
 					if (isSummaryRequest(context)) {
 						// Summarization is one-shot. A fresh ACP session keeps the live
 						// conversation from accumulating summary prompts and replies.
@@ -631,13 +637,15 @@ function register(pi, agent) {
 					if (host.busy) {
 						// A previous ACP prompt is still in flight. Start a clean session
 						// rather than queueing the new user turn behind it; loading it
-						// preserves Claude's native context when the ACP session exists.
-						host = await resetHost(agent, key, cwd, host.sessionId);
+						// preserves Claude's native context when the ACP session is at
+						// the same compaction boundary.
+						const loadId = host.epoch === rewriteAt ? host.sessionId : undefined;
+						host = await resetHost(agent, key, cwd, loadId);
 					}
 					pauseIdle(host);
 					await configure(host, model.id, options.reasoning);
 					host.busy = true;
-					const rewriteAt = latestRewriteAt(messages);
+					if (host.loaded && rewriteAt !== undefined) host.epoch = rewriteAt;
 					if (rewriteAt !== undefined && host.epoch !== rewriteAt) {
 						// omp compacted its history. Claude's ACP session still holds the
 						// pre-compaction transcript, so restart it at the new boundary.
@@ -664,7 +672,7 @@ function register(pi, agent) {
 						}
 						host.fresh = false;
 					}
-					if (acpKey) saveAcpSession(acpKey, host.sessionId);
+					if (acpKey) saveAcpSession(acpKey, host.sessionId, rewriteAt);
 					host.sink = notification => deliver(host, out, notification);
 					host.usageUpdate = undefined;
 					host.toolStatus = new Map();
