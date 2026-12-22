@@ -8,6 +8,16 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.17.5] - 2026-12-22
+
+### Fixed
+
+- **Correct Claude Haiku ACP context window.** The adapter reports
+  `usage_update.size: 1000000`; the bridge declared 200k, so omp compacted at
+  170k and its 136k recovery band sat below the native ACP context. Haiku now
+  declares 1M. MIPS keeps its 200k default for other models and uses
+  `compaction.modelThresholds: {"claude-code/haiku": "f400000"}`.
+
 ## [1.17.4] - 2026-12-22
 
 ### Fixed

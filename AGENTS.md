@@ -412,6 +412,11 @@ ACP `agent_message_chunk` images are converted to omp `ImageContent`
 would silently drop them. ACP images that carry only a URL (`data` and
 `mimeType` empty) are not fetched; they emit a visible
 `[ACP image not embedded: <uri>]` note so the omission is not silent.
+Claude Code ACP reports its context window in `usage_update.size`; the Haiku row
+now declares the reported 1M window. Do not lower it to 200k: that makes omp
+compact at 170k with a 136k recovery band while the native ACP context is
+already larger. Use `compaction.modelThresholds` for a smaller per-model trigger
+instead of shrinking the declared window.
 
 ### Model Configuration
 
