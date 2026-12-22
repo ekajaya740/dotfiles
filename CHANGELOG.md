@@ -8,6 +8,16 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.17.1] - 2026-12-22
+
+### Fixed
+
+- **ACP long tools stay alive and visible.** ACP reports a tool when it starts
+  and when it finishes, with no heartbeat in between. The prompt watchdog is now
+  paused while a tool is `pending`/`in_progress`, so a long build is not killed,
+  and a status line with elapsed time is emitted every 30 seconds
+  (`ACP_TOOL_HEARTBEAT_MS`) so the UI does not look idle.
+
 ## [1.17.0] - 2026-12-22
 
 ### Changed

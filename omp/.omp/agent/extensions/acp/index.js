@@ -15,8 +15,8 @@
 //   startupEnv    env var: startup timeout in ms
 //   models        model catalog exposed to omp
 //
-// Generic overrides: ACP_STARTUP_MS, ACP_PROMPT_IDLE_MS, and ACP_APPROVE
-// ("0" declines).
+// Generic overrides: ACP_STARTUP_MS, ACP_PROMPT_IDLE_MS,
+// ACP_TOOL_HEARTBEAT_MS, and ACP_APPROVE ("0" declines).
 //
 // The bridge also keeps omp's context accounting and Claude's session aligned:
 // it reads ACP `usage_update` for live occupancy, and when omp rewrites history
@@ -31,6 +31,7 @@ import { AssistantMessageEventStream } from "@oh-my-pi/pi-ai";
 import { ClientSideConnection, ndJsonStream } from "@oh-my-pi/pi-utils/acp";
 
 const IDLE_STOP_MS = 10 * 60_000;
+const DEFAULT_TOOL_HEARTBEAT_MS = 30_000;
 const DEFAULT_STARTUP_MS = 60_000;
 const DEFAULT_PROMPT_IDLE_MS = 15 * 60_000;
 const EFFORT = { minimal: "low", low: "low", medium: "medium", high: "high", xhigh: "high", max: "high" };
@@ -178,10 +179,22 @@ function spawnHost(agent, cwd) {
 	return host;
 }
 
+const ACTIVE_TOOL_STATUSES = new Set(["pending", "in_progress", "running"]);
+
+function toolIsActive(host) {
+	if (!host.toolStatus) return false;
+	for (const status of host.toolStatus.values()) if (ACTIVE_TOOL_STATUSES.has(status)) return true;
+	return false;
+}
+
+function toolHeartbeatMs() {
+	const value = Number(envValue("ACP_TOOL_HEARTBEAT_MS"));
+	return Number.isFinite(value) && value > 0 ? value : DEFAULT_TOOL_HEARTBEAT_MS;
+}
+
 function deliver(host, out, notification) {
 	const update = notification?.update;
 	if (!update) return;
-	host.activity?.();
 	if (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") {
 		// Tool work happens inside the ACP agent, so without this the omp stream
 		// looks idle while Claude runs Bash, MCP tools, or subagents.
@@ -189,14 +202,25 @@ function deliver(host, out, notification) {
 		const status = update.status ?? "running";
 		host.toolStatus ??= new Map();
 		host.toolTitles ??= new Map();
+		host.toolStartedAt ??= new Map();
 		if (typeof update.title === "string" && update.title.trim()) host.toolTitles.set(id, update.title);
-		if (host.toolStatus.get(id) === status) return;
+		if (host.toolStatus.get(id) === status) {
+			host.activity?.();
+			return;
+		}
 		host.toolStatus.set(id, status);
+		if (ACTIVE_TOOL_STATUSES.has(status)) {
+			if (!host.toolStartedAt.has(id)) host.toolStartedAt.set(id, Date.now());
+		} else {
+			host.toolStartedAt.delete(id);
+		}
+		host.activity?.();
 		const title = String(host.toolTitles.get(id) ?? update.title ?? update.kind ?? "tool").replace(/\s+/g, " ").trim().slice(0, 80);
 		out.thinking(`\n[${title}${status ? ` · ${status}` : ""}]\n`);
 		return;
 	}
 	if (update.sessionUpdate === "usage_update") {
+		host.activity?.();
 		// ACP's prompt response usage aggregates every assistant call in the turn
 		// (the tool loop), so it is not the live context size. The notification
 		// carries the occupancy omp needs for compaction. The adapter uses 0 when
@@ -204,8 +228,13 @@ function deliver(host, out, notification) {
 		if (typeof update.used === "number" && update.used > 0) host.usageUpdate = update;
 		return;
 	}
-	if (update.sessionUpdate === "agent_message_chunk" && update.content?.type === "text") out.text(update.content.text);
-	else if ((update.sessionUpdate === "agent_thought_chunk" || update.sessionUpdate === "agent_thought") && typeof update.content?.text === "string") out.thinking(update.content.text);
+	if (update.sessionUpdate === "agent_message_chunk" && update.content?.type === "text") {
+		host.activity?.();
+		out.text(update.content.text);
+	} else if ((update.sessionUpdate === "agent_thought_chunk" || update.sessionUpdate === "agent_thought") && typeof update.content?.text === "string") {
+		host.activity?.();
+		out.thinking(update.content.text);
+	}
 }
 
 function dropHost(key, host) {
@@ -232,6 +261,8 @@ async function openHost(agent, cwd) {
 	host.usageUpdate = undefined;
 	host.toolStatus = undefined;
 	host.toolTitles = undefined;
+	host.toolStartedAt = undefined;
+	host.emitProgress = undefined;
 	host.activity = undefined;
 	host.epoch = undefined;
 	// An ephemeral host has no map entry to clean it up.
@@ -334,13 +365,23 @@ function promptWithIdle(host, promise, ms, label) {
 	});
 	const arm = () => {
 		clearTimeout(timer);
+		// ACP reports a tool when it starts and when it finishes, with no
+		// heartbeat in between. Pausing here keeps a long build or test run
+		// alive; the timer re-arms as soon as every tool reports completion.
+		if (toolIsActive(host)) {
+			timer = undefined;
+			return;
+		}
 		timer = setTimeout(() => rejectIdle(new Error(`${label} idle for ${ms}ms`)), ms);
 		timer.unref?.();
 	};
 	host.activity = arm;
 	arm();
+	const heartbeat = setInterval(() => host.emitProgress?.(), toolHeartbeatMs());
+	heartbeat.unref?.();
 	return Promise.race([promise, idle]).finally(() => {
 		clearTimeout(timer);
+		clearInterval(heartbeat);
 		if (host.activity === arm) host.activity = undefined;
 	});
 }
@@ -515,6 +556,18 @@ function register(pi, agent) {
 					host.usageUpdate = undefined;
 					host.toolStatus = new Map();
 					host.toolTitles = new Map();
+					host.toolStartedAt = new Map();
+					host.emitProgress = () => {
+						const now = Date.now();
+						for (const [id, status] of host.toolStatus ?? []) {
+							if (!ACTIVE_TOOL_STATUSES.has(status)) continue;
+							const title = String(host.toolTitles.get(id) ?? "tool").replace(/\s+/g, " ").trim().slice(0, 80);
+							const started = host.toolStartedAt.get(id) ?? now;
+							const seconds = Math.max(0, Math.floor((now - started) / 1000));
+							const age = seconds >= 60 ? `${Math.floor(seconds / 60)}m${String(seconds % 60).padStart(2, "0")}s` : `${seconds}s`;
+							out.thinking(`\n[${title} · ${status} · ${age}]\n`);
+						}
+					};
 					const onAbort = () => {
 						host.connection.cancel({ sessionId: host.sessionId }).catch(() => {});
 						out.fail("cancelled");
@@ -540,6 +593,7 @@ function register(pi, agent) {
 						throw error;
 					} finally {
 						options.signal?.removeEventListener("abort", onAbort);
+						host.emitProgress = undefined;
 					}
 					host.sink = undefined;
 					touch(host);

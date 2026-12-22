@@ -383,9 +383,13 @@ ACP tool calls and subagents run inside the adapter, so the bridge forwards
 their `tool_call`/`tool_call_update` statuses as thinking snippets; otherwise
 omp's stream looks idle while Claude works. A prompt is failed after 15 minutes
 without any stream update (`ACP_PROMPT_IDLE_MS` overrides it); the host is then
-closed so the turn fails clearly instead of waiting forever. The 10-minute idle
-stop is paused for the duration of a prompt, so it cannot close an active
-request first.
+closed so the turn fails clearly instead of waiting forever. The watchdog is
+paused while any ACP tool reports `pending`/`in_progress`, because ACP sends no
+heartbeat between a tool's start and its completion; it re-arms when the last
+tool finishes, so a long build survives while a silent model call still fails.
+While a tool is active, the bridge emits a status line every 30 seconds
+(`ACP_TOOL_HEARTBEAT_MS`) so the UI shows elapsed progress instead of going
+silent. The 10-minute idle stop is paused for the duration of a prompt as well.
 
 ### Model Configuration
 
