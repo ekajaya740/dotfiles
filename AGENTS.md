@@ -407,9 +407,11 @@ ACP sends autonomous follow-up updates after the prompt returns when a
 background Bash or Monitor fires. The host keeps a background sink after
 `out.done` and forwards those updates as display-only `acp-background` custom
 messages through `pi.sendMessage(..., { triggerTurn: false })`, debounced into
-one message per quiet window. Never drop them by clearing `host.sink` at prompt
-end, and do not trigger a second model turn — Claude has already processed the
-event inside its own session.
+one message per quiet window. ACP text chunks carry `messageId`; when the ID
+changes inside one window, insert a paragraph break so separate autonomous
+messages stay separate. Never drop them by clearing `host.sink` at prompt end,
+and do not trigger a second model turn — Claude has already processed the event
+inside its own session.
 
 The bridge persists each ACP `sessionId` under the omp session id in
 `~/.omp/agent/acp-sessions.json` (`ACP_SESSION_STORE` overrides the path). A

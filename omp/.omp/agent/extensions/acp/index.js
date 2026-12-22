@@ -326,9 +326,15 @@ function scheduleToolFlush(host, out, id) {
 	host.toolFlushTimers?.set(id, timer);
 }
 
-function queueBackground(host, text) {
+function queueBackground(host, text, messageId) {
 	if (!text || typeof host.pi?.sendMessage !== "function") return;
 	host.backgroundChunks ??= [];
+	if (messageId) {
+		if (host.backgroundMessageId !== undefined && host.backgroundMessageId !== messageId) {
+			host.backgroundChunks.push("\n\n");
+		}
+		host.backgroundMessageId = messageId;
+	}
 	host.backgroundChunks.push(text);
 	touch(host);
 	const length = host.backgroundChunks.reduce((sum, chunk) => sum + chunk.length, 0);
@@ -346,6 +352,7 @@ function flushBackground(host) {
 	host.backgroundFlushTimer = undefined;
 	const chunks = host.backgroundChunks ?? [];
 	host.backgroundChunks = [];
+	host.backgroundMessageId = undefined;
 	const message = chunks.join("").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 	if (!message || typeof host.pi?.sendMessage !== "function") return;
 	try {
@@ -364,7 +371,7 @@ function flushBackground(host) {
 function backgroundWriter(host) {
 	return {
 		thinking: text => queueBackground(host, text),
-		text: text => queueBackground(host, text),
+		text: (text, messageId) => queueBackground(host, text, messageId),
 		image: () => {},
 		done() {},
 		fail(message) {
@@ -441,7 +448,7 @@ function deliver(host, out, notification) {
 	}
 	if (update.sessionUpdate === "agent_message_chunk" && update.content?.type === "text") {
 		host.activity?.();
-		out.text(update.content.text);
+		out.text(update.content.text, update.messageId);
 	} else if (update.sessionUpdate === "agent_message_chunk" && update.content?.type === "image") {
 		const image = imageBlock(update.content);
 		host.activity?.();
@@ -491,6 +498,7 @@ async function openHost(agent, cwd, loadSessionId, epoch) {
 	host.toolShownStatus = undefined;
 	host.toolFlushTimers = undefined;
 	host.backgroundChunks = undefined;
+	host.backgroundMessageId = undefined;
 	host.backgroundFlushTimer = undefined;
 	host.emitProgress = undefined;
 	host.activity = undefined;

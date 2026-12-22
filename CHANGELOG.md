@@ -8,6 +8,14 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.17.9] - 2026-12-22
+
+### Fixed
+
+- **Separate autonomous ACP background messages.** Background text chunks
+  carry `messageId`; a change between IDs now inserts a paragraph break, so
+  two Claude follow-up messages no longer run together in one custom message.
+
 ## [1.17.8] - 2026-12-22
 
 ### Fixed
