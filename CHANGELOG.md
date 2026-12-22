@@ -8,6 +8,13 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.17.2] - 2026-12-22
+
+### Documentation
+
+- **Neovim configuration refresh.** Record the treesitter, LSP, keymap, and
+  formatting setup shipped in `0dbc459` during 1.17.1.
+
 ## [1.17.1] - 2026-12-22
 
 ### Fixed
