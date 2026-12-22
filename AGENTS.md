@@ -497,6 +497,18 @@ anywhere: it is a macOS-only app-bundle binary (`/Applications/Pen.app/...`), so
 every non-macOS host paid a failed spawn per launch for a tool it could never
 run.
 
+**GSC is project-scoped, one server per Google account.** The Search Console
+servers for the two portfolios live in each repo's `.mcp.json`, not in this
+repo's user-level config: `gsc-work-of-ekajaya` in the Work of Ekajaya portfolio
+repo and `gsc-profill` in the Profill monorepo. Each uses its own
+`GSC_CONFIG_DIR` under `~/.config/mcp-gsc/<portfolio>/` (mode 600) and the
+read-only `webmasters.readonly` scope; the credentials are listed in
+[`LOCAL-CONFIG.md`](./LOCAL-CONFIG.md) and never enter git. omp reads project
+MCP only from the current directory, so the tools appear in those two repos and
+nowhere else. The work entry uses the Google account that holds
+`sc-domain:workofekajaya.com`; the old `work-of-ekajaya` OAuth client was deleted
+upstream, so both servers share the `profill-link` desktop client.
+
 **`lightpanda` is installed but unwired.** `bootstrap.sh` still runs
 Lightpanda's installer so the binary is on `PATH`, but no tracked `mcp.json`
 registers it — the entry was removed from omp's when it moved to
