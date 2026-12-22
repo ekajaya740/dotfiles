@@ -19,6 +19,11 @@ interruptMode: immediate
 hideThinkingBlock: false
 display:
   tabWidth: 4
+title:
+  # Titles are cheap metadata, not conversation. "tiny" uses the DeepSeek
+  # modelRoles.tiny role; the default "fork" would spend a Haiku attempt when
+  # the session itself runs on Claude.
+  generator: tiny
 compaction:
   enabled: true
   # Fixed trigger, not a share of the window: compaction starts at 400k

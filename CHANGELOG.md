@@ -17,6 +17,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   daemon, and session archive without the optional Tauri desktop app. Run
   `dsh/install.sh` without `--web-only` to install the desktop app.
 
+### Fixed
+
+- **Title generation no longer spends a Claude Haiku turn.** omp's default
+  title generator forks the session model, so a Claude session tried
+  `claude-code/haiku`, usually returned an invalid title, and fell through to
+  DeepSeek. `title.generator: tiny` keeps titles on the DeepSeek tiny role.
+
 ## [1.16.0] - 2026-12-22
 
 ### Fixed

@@ -99,11 +99,13 @@ It runs, fail-closed:
 4. **Harness invariants** — the settings that make the cheap path cheap, asserted
    by value rather than by shape: omp's seven `skills.enable*` flags all
    `false`, every `modelRoles` entry on `console-ollama-cloud/deepseek-v4.1-flash`,
-   `compaction.thresholdTokens = 400000`, every provider in `models.yml`
-   carrying a positive `contextWindow` and a complete four-key `cost` block
-   (`input`/`output`/`cacheRead`/`cacheWrite`). The compaction pin is a fixed
-   trigger, so the budget stays 400k whichever model a role rides; omp caps it
-   to window minus reserve on a model that declares less. Each of
+   `compaction.thresholdTokens = 400000`, `title.generator = tiny`, every
+   provider in `models.yml` carrying a positive `contextWindow` and a complete
+   four-key `cost` block (`input`/`output`/`cacheRead`/`cacheWrite`). The
+   compaction pin is a fixed trigger, so the budget stays 400k whichever model
+   a role rides; omp caps it to window minus reserve on a model that declares
+   less. Title generation is metadata, so it stays on the DeepSeek tiny role
+   instead of forking a Claude session and spending a Haiku turn. Each of
    these has been off-by-default or off-by-arithmetic at least once and each
    fails silently, so a regression has to break the build rather than quietly
    re-add tokens to every request. The window/cost rule walks **every**

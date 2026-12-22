@@ -142,6 +142,14 @@ else:
         problems.append('omp compaction.thresholdTokens must be 400000 '
                         '(got %r) - the context budget is pinned at 400k'
                         % (threshold,))
+    # Title generation is metadata, not conversation. The default fork mode
+    # follows the session model, so a Claude session spends a Haiku title turn
+    # (and usually gets an invalid title). Pin it to the cheap tiny role.
+    title_generator = (cfg.get('title') or {}).get('generator')
+    if title_generator != 'tiny':
+        problems.append('omp title.generator must be tiny (got %r) - '
+                        'title naming must not spend a Claude turn'
+                        % (title_generator,))
 
 # omp models.yml: every entry needs a real window and a complete cost block, or
 # omp cannot reason about price and compacts on a fictional ceiling. This walks
