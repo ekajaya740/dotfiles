@@ -12,10 +12,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- **dsh is web-only by default.** `bootstrap.sh` now runs
-  `dsh/install.sh --web-only`, so a fresh machine gets the web profile,
-  daemon, and session archive without the optional Tauri desktop app. Run
-  `dsh/install.sh` without `--web-only` to install the desktop app.
+ - **dsh is web-only by default.** `bootstrap.sh` now runs
+   `dsh/install.sh --web-only`, so a fresh machine gets the web profile,
+   daemon, and session archive without the optional Tauri desktop app. Run
+   `dsh/install.sh` without `--web-only` to install the desktop app.
+- **Claude Code runs without permission prompts.** Its managed settings set
+  `permissions.defaultMode = bypassPermissions`, matching omp's ungated tool
+  loop, and explicitly allow `tools/agent-stack/agent-stack.sh` so the rule
+  survives a return to a prompting mode.
 
 ### Fixed
 

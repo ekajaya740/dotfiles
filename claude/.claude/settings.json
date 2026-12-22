@@ -2,6 +2,14 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "enabledPlugins": {},
   "skipDangerousModePermissionPrompt": true,
+  "permissions": {
+    "allow": [
+      "Bash(tools/agent-stack/agent-stack.sh:*)",
+      "Bash(./tools/agent-stack/agent-stack.sh:*)",
+      "Bash(bash tools/agent-stack/agent-stack.sh:*)"
+    ],
+    "defaultMode": "bypassPermissions"
+  },
   "hooks": {
     "PreToolUse": [
       {

@@ -62,7 +62,7 @@ subset never unlinks the packages you left out.
 
 ### Not stowed (installer scripts and tooling)
 
-- `claude/.claude/settings.json` -> merged into `~/.claude/settings.json` by `claude/install.sh` (plugin and marketplace enablement; no model keys, no status line)
+- `claude/.claude/settings.json` -> merged into `~/.claude/settings.json` by `claude/install.sh` (plugin and marketplace enablement, permission bypass, and agent-stack Bash allow rules; no model keys, no status line)
 - `claude/.claude/mcp.json.template` -> merged into `~/.claude.json` by `claude/install.sh` (user-scope MCP servers)
 - `dsh/.dsh/profiles/{desktop,web}/cordis.patch.yml` -> copied into `~/.dsh/profiles/` by `dsh/install.sh`; bootstrap is web-only, so the desktop profile is copied only on an opt-in desktop install (dsh's atomic writes would sever a stow symlink)
 - `dsh/.config/dsh/env.example` -> `~/.config/dsh/env.example` by `dsh/install.sh`; the live `~/.config/dsh/env` stays machine-local

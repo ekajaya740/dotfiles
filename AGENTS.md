@@ -639,6 +639,11 @@ repo — reproduce them by hand with `omp plugin install` if wanted.
 - `claude/.claude/settings.json` → merged into `~/.claude/settings.json` by `claude/install.sh`
 - `claude/.claude/mcp.json.template` → merged into `~/.claude.json` by `claude/install.sh` (user-scope MCP servers)
 
+`settings.json` also sets `permissions.defaultMode = bypassPermissions` and
+allows `tools/agent-stack/agent-stack.sh` (with or without `bash`/`./`), so
+Claude Code runs tools the way omp does: without a permission prompt. The
+explicit allow rules survive a future switch back to a prompting mode.
+
 ### NOT Managed (machine-local state)
 
 `~/.claude` holds auth and runtime state: `.credentials.json`, `history.jsonl`,
