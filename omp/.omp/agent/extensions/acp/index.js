@@ -46,6 +46,7 @@ const FALLBACK_AGENTS = [
 		commandEnv: "CLAUDE_ACP_COMMAND",
 		approveEnv: "CLAUDE_ACP_APPROVE",
 		startupEnv: "CLAUDE_ACP_STARTUP_MS",
+		env: { DISABLE_AUTO_COMPACT: "1" },
 		models: [
 			{ id: "default", name: "Claude Code (default)", reasoning: true, input: ["text", "image"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 200000, maxTokens: 32000 },
 			{ id: "opus", name: "Claude Code (Opus)", reasoning: true, input: ["text", "image"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 200000, maxTokens: 32000 },
@@ -127,11 +128,25 @@ function isSummaryRequest(context) {
 	return contentText(context.messages[0]?.content).trimStart().startsWith("<conversation>");
 }
 
+function toolCallText(content) {
+	if (!Array.isArray(content)) return "";
+	return content
+		.filter(part => part?.type === "toolCall" || part?.type === "tool_call")
+		.map(part => {
+			const args = typeof part.arguments === "string" ? part.arguments : JSON.stringify(part.arguments ?? {});
+			return `[tool call: ${part.name ?? "tool"}]\n${args.slice(0, 600)}`;
+		})
+		.join("\n");
+}
+
 function serializeContext(messages) {
 	const parts = [];
 	for (const message of messages) {
+		const role = message?.role ?? "message";
 		const text = contentText(message?.content);
-		if (text) parts.push(`[${message?.role ?? "message"}]\n${text}`);
+		if (text) parts.push(`[${role}]\n${text}`);
+		const calls = toolCallText(message?.content);
+		if (calls) parts.push(`[${role} tool calls]\n${calls}`);
 	}
 	return parts.join("\n\n");
 }
@@ -142,7 +157,7 @@ function spawnHost(agent, cwd) {
 		stdin: "pipe",
 		stdout: "pipe",
 		stderr: "ignore",
-		env: process.env,
+		env: { ...process.env, ...(agent.env ?? {}) },
 	});
 	let closed = false;
 	const close = () => {
@@ -271,6 +286,8 @@ async function openHost(agent, cwd) {
 	host.emitProgress = undefined;
 	host.activity = undefined;
 	host.epoch = undefined;
+	host.fresh = true;
+	host.busy = false;
 	// An ephemeral host has no map entry to clean it up.
 	host.child.exited.catch(() => {});
 	try {
@@ -325,13 +342,16 @@ async function resetHost(agent, key, cwd) {
 }
 
 /** Bring a fresh ACP session up to omp's compacted context without streaming the restore turn. */
-async function seedHost(host, context, beforeIndex, signal) {
+async function seedHost(host, context, beforeIndex, signal, reason = "compacted") {
 	pauseIdle(host);
 	const limit = beforeIndex >= 0 ? beforeIndex : context.messages.length;
 	const transcript = serializeContext(context.messages.slice(0, limit));
 	if (!transcript) return;
+	const intro = reason === "resumed"
+		? "This is a resumed conversation. The transcript below is prior context, not a new request."
+		: "The conversation history was compacted. The transcript below is prior context, not a new request.";
 	const text = [
-		"The conversation history was compacted. The transcript below is prior context, not a new request.",
+		intro,
 		"Do not use tools and do not act on the transcript. Reply with exactly OK.",
 		"",
 		"<restored-context>",
@@ -546,21 +566,41 @@ function register(pi, agent) {
 					}
 
 					let host = await ensureHost(agent, key, cwd);
+					if (host.busy) {
+						// A previous ACP prompt is still in flight. Start a clean session
+						// rather than queueing the new user turn behind it; the seed below
+						// restores the conversation.
+						host = await resetHost(agent, key, cwd);
+					}
 					pauseIdle(host);
 					await configure(host, model.id, options.reasoning);
+					host.busy = true;
 					const rewriteAt = latestRewriteAt(messages);
 					if (rewriteAt !== undefined && host.epoch !== rewriteAt) {
 						// omp compacted its history. Claude's ACP session still holds the
 						// pre-compaction transcript, so restart it at the new boundary.
 						host = await resetHost(agent, key, cwd);
 						await configure(host, model.id, options.reasoning);
+						host.busy = true;
 						try {
-							await seedHost(host, context, lastUserMessage(messages).index, options.signal);
+							await seedHost(host, context, lastUserMessage(messages).index, options.signal, "compacted");
 							host.epoch = rewriteAt;
+							host.fresh = false;
 						} catch (error) {
 							dropHost(key, host);
 							throw error;
 						}
+					} else if (host.fresh) {
+						const beforeIndex = lastUserMessage(messages).index;
+						if (beforeIndex > 0) {
+							try {
+								await seedHost(host, context, beforeIndex, options.signal, "resumed");
+							} catch (error) {
+								dropHost(key, host);
+								throw error;
+							}
+						}
+						host.fresh = false;
 					}
 					host.sink = notification => deliver(host, out, notification);
 					host.usageUpdate = undefined;
@@ -583,7 +623,11 @@ function register(pi, agent) {
 						}
 					};
 					const onAbort = () => {
+						// A cancelled ACP prompt can keep the adapter busy. Drop the host so
+						// the next user turn starts a fresh session instead of queueing
+						// behind the cancelled prompt. The resume seed restores omp's context.
 						host.connection.cancel({ sessionId: host.sessionId }).catch(() => {});
+						dropHost(key, host);
 						out.fail("cancelled");
 					};
 					options.signal?.addEventListener("abort", onAbort, { once: true });
@@ -608,6 +652,7 @@ function register(pi, agent) {
 					} finally {
 						options.signal?.removeEventListener("abort", onAbort);
 						host.emitProgress = undefined;
+						host.busy = false;
 					}
 					host.sink = undefined;
 					touch(host);

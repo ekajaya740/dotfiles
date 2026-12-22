@@ -19,6 +19,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`ACP_TOOL_HEARTBEAT_MS`) so the UI does not look idle. When no tool is active
   and the model has not emitted an update, the line says `waiting for response`
   with the elapsed wait.
+- **Resumed ACP sessions keep their context.** The bridge seeds a fresh ACP
+  session with omp's prior transcript, including tool calls and results, before
+  the live prompt. A cancelled prompt now drops its host, so the next message
+  starts a clean session instead of waiting behind the abandoned turn.
+- **omp owns ACP compaction.** The Claude adapter runs with
+  `DISABLE_AUTO_COMPACT=1`, and the compaction methods are pinned to `soft` so
+  the text-only restore seed cannot lose a snapcompact image archive.
 
 ## [1.17.0] - 2026-12-22
 

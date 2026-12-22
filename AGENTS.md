@@ -368,10 +368,12 @@ omp only sends prompts over ACP and streams the answer back. No other harness
 gets an ACP bridge.
 
 Each `agents.json` entry is `{ provider, command, models }`, plus optional
-`commandEnv`/`approveEnv`/`startupEnv` overrides; `ACP_APPROVE=0` and
-`ACP_STARTUP_MS` apply globally. A provider whose adapter is not installed is
-still registered and fails at request time, so an entry for a tool you do not
-have costs nothing until used.
+`commandEnv`/`approveEnv`/`startupEnv` overrides and an `env` map for the adapter
+process; `ACP_APPROVE=0` and `ACP_STARTUP_MS` apply globally. A provider whose
+adapter is not installed is still registered and fails at request time, so an
+entry for a tool you do not have costs nothing until used. Claude Code gets
+`DISABLE_AUTO_COMPACT=1`, so omp owns compaction and Claude cannot rewrite the
+same session first.
 
 After `session/new`, the bridge switches the ACP session to
 `bypassPermissions`. Claude Code otherwise starts in `auto`, whose classifier
@@ -392,6 +394,14 @@ While a tool is active, the bridge emits a status line every 30 seconds
 silent. If no tool is active and the model has not sent an update, it emits a
 `waiting for response` line with the elapsed time. The 10-minute idle stop is
 paused for the duration of a prompt as well.
+
+A resumed omp session starts a fresh ACP session: the bridge seeds the prior
+conversation (text, tool results, and tool-call names/arguments) before the live
+prompt, so `--resume` does not lose the context native Claude Code would keep.
+Compaction resets use the same seed. A cancelled prompt drops the host instead
+of leaving it busy, so the next user message starts a clean session and is not
+queued behind the abandoned turn. Compaction methods are pinned to `soft`,
+because that seed is text-only and cannot replay snapcompact's image archive.
 
 ### Model Configuration
 

@@ -26,6 +26,8 @@ title:
   generator: tiny
 compaction:
   enabled: true
+  methodOrder: [soft]
+  idleMethodOrder: [soft]
   # Fixed trigger, not a share of the window: compaction starts at 400k
   # whichever model a role rides, and omp caps it to window minus reserve
   # for models that declare less.

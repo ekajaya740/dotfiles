@@ -7,6 +7,7 @@
       "commandEnv": "CLAUDE_ACP_COMMAND",
       "approveEnv": "CLAUDE_ACP_APPROVE",
       "startupEnv": "CLAUDE_ACP_STARTUP_MS",
+      "env": { "DISABLE_AUTO_COMPACT": "1" },
       "models": [
         { "id": "default", "name": "Claude Code (default)", "reasoning": true, "input": ["text", "image"], "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }, "contextWindow": 200000, "maxTokens": 32000 },
         { "id": "opus", "name": "Claude Code (Opus)", "reasoning": true, "input": ["text", "image"], "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }, "contextWindow": 200000, "maxTokens": 32000 },
