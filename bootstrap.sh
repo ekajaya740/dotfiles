@@ -372,7 +372,7 @@ setup_mise() {
         neovim@stable \
         vim@latest \
         pi@latest \
-        npm:@deepseek-ai/dsh@0.2.2-rc.5
+        npm:@deepseek-ai/dsh@0.3.0-rc.4
 
     # Project .nvmrc/.ruby-version/.python-version files resolve through mise,
     # so nvm/rbenv/pyenv are not needed.

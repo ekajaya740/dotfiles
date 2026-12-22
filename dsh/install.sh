@@ -266,7 +266,7 @@ deploy_daemon() {
     # Deploying it without that binary would only produce a failing unit.
     if [[ ! -x "$HOME/.local/share/mise/shims/dsh" ]]; then
         warn "dsh CLI not found at ~/.local/share/mise/shims/dsh; skipping dsh-web"
-        warn "install it with: mise use -g npm:@deepseek-ai/dsh@0.2.2-rc.5"
+        warn "install it with: mise use -g npm:@deepseek-ai/dsh@0.3.0-rc.4"
         return 0
     fi
 

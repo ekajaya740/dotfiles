@@ -711,9 +711,10 @@ Tracked config, copied by the script:
   `~/.config/dsh/env` is machine-local, mode 600, never tracked)
 
 Both profiles use the same connection every harness here uses:
-Console/Ollama Cloud through `llm-pi-ai`, `deepseek-v4.1-flash` at `max`
-reasoning, keyed by `OPENCODE_API_KEY`. The live env file supplies that key to
-desktop launches on Linux; the zsh pass loader supplies it in a terminal.
+Console/Ollama Cloud through `llm-pi-ai`, `deepseek-v4.1-flash` (displayed as
+`DeepSeek V4.1 Flash 1214`) at `max` reasoning, keyed by `OPENCODE_API_KEY`.
+The live env file supplies that key to desktop launches on Linux; the zsh pass
+loader supplies it in a terminal.
 
 ```sh
 ./dsh/install.sh --check    # what would change
@@ -727,7 +728,7 @@ rendering remedy (the onboarding page overlapped without it), and its PATH
 blocks would dirty the stowed `~/.zshrc`. See `dsh/README.md`.
 
 The package also tracks a browser daemon: `dsh/systemd/dsh-web.service` runs
-the mise-pinned CLI (`npm:@deepseek-ai/dsh@0.2.2-rc.5`, installed by
+the mise-pinned CLI (`npm:@deepseek-ai/dsh@0.3.0-rc.4`, installed by
 `setup_mise`) on 3080 with profile `web`; `install.sh` deploys it but does not
 enable it, and `dsh/bin/dsh-web-url` prints the per-boot token URL (needed once
 per browser until the 30-day cookie expires). The daemon
@@ -884,3 +885,18 @@ they do, the ignore rule has been lost.
 - `~/skills` also holds symlinks into Omarchy's package-owned skills
   (`/usr/share/omarchy/default/agents/skills/…`); those are not content, so do
   not expect them to carry a license file of their own.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five canonical roles map 1:1 to labels. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout: `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.
+

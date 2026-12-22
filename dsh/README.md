@@ -47,7 +47,8 @@ The live `~/.config/dsh/env` (mode 600) and everything else under `~/.dsh`
 
 Both profiles route to the same connection every harness in this repo uses:
 Ollama Cloud through the OpenCode Console connection, OpenAI-compatible,
-`deepseek-v4.1-flash` with `max` reasoning. The key is `OPENCODE_API_KEY`.
+`deepseek-v4.1-flash` (displayed as `DeepSeek V4.1 Flash 1214`) with `max`
+reasoning. The key is `OPENCODE_API_KEY`.
 
 - Terminal `dsh` gets the key from the zsh pass loader.
 - Desktop launches get it from `~/.config/dsh/env`, sourced by the Linux

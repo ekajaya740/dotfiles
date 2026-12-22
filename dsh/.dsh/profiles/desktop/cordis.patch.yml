@@ -21,7 +21,7 @@
         baseURL: https://opencode.ai/inference/custom/conn_01M9FEKX3XPHD5V2NK45Z43ABP
         models:
           - id: deepseek-v4.1-flash
-            name: DeepSeek V4.1 Flash
+            name: DeepSeek V4.1 Flash 1214
             contextWindow: 1048576
             maxTokens: 384000
             input: [text, image]
