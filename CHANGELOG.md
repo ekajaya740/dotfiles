@@ -8,6 +8,15 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.17.7] - 2026-12-22
+
+### Changed
+
+- **ACP progress heartbeats every 5 seconds.** The default tool heartbeat and
+  no-tool `waiting for response` interval dropped from 30 seconds to 5 seconds,
+  so a foreground command or silent model wait visibly ticks instead of looking
+  frozen. `ACP_TOOL_HEARTBEAT_MS` still overrides the interval.
+
 ## [1.17.6] - 2026-12-22
 
 ### Fixed

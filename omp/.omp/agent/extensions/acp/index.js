@@ -33,7 +33,7 @@ import { AssistantMessageEventStream } from "@oh-my-pi/pi-ai";
 import { ClientSideConnection, ndJsonStream } from "@oh-my-pi/pi-utils/acp";
 
 const IDLE_STOP_MS = 10 * 60_000;
-const DEFAULT_TOOL_HEARTBEAT_MS = 30_000;
+const DEFAULT_TOOL_HEARTBEAT_MS = 5_000;
 const DEFAULT_STARTUP_MS = 60_000;
 const DEFAULT_PROMPT_IDLE_MS = 15 * 60_000;
 const EFFORT = { minimal: "low", low: "low", medium: "medium", high: "high", xhigh: "high", max: "high" };
