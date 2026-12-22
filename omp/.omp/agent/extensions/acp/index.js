@@ -25,7 +25,9 @@
 // `bypassPermissions`, so the adapter's own classifier cannot deny a tool before
 // its permission request reaches the bridge.
 
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 
 import { AssistantMessageEventStream } from "@oh-my-pi/pi-ai";
 import { ClientSideConnection, ndJsonStream } from "@oh-my-pi/pi-utils/acp";
@@ -77,6 +79,44 @@ function envValue(name) {
 	if (!name) return undefined;
 	const value = process.env[name];
 	return value === undefined || value === "" ? undefined : value;
+}
+
+function acpStatePath() {
+	return envValue("ACP_SESSION_STORE") ?? join(homedir(), ".omp", "agent", "acp-sessions.json");
+}
+
+function acpSessionKey(agent, options, context) {
+	const sessionId = options?.sessionId ?? context?.sessionId ?? context?.session?.id;
+	return sessionId ? `${agent.provider}:${sessionId}` : undefined;
+}
+
+function loadAcpSession(key) {
+	if (!key) return undefined;
+	try {
+		const value = JSON.parse(readFileSync(acpStatePath(), "utf8"));
+		return typeof value?.[key] === "string" ? value[key] : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+function saveAcpSession(key, sessionId) {
+	if (!key || !sessionId) return;
+	try {
+		const path = acpStatePath();
+		mkdirSync(dirname(path), { recursive: true });
+		let state = {};
+		try {
+			const parsed = JSON.parse(readFileSync(path, "utf8"));
+			if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) state = parsed;
+		} catch {}
+		state[key] = sessionId;
+		const tmp = `${path}.${process.pid}.tmp`;
+		writeFileSync(tmp, `${JSON.stringify(state, null, 2)}\n`);
+		renameSync(tmp, path);
+	} catch {
+		// A read-only home must not break the prompt.
+	}
 }
 
 function commandOf(agent) {
@@ -273,7 +313,7 @@ function withTimeout(promise, ms, label) {
 	return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-async function openHost(agent, cwd) {
+async function openHost(agent, cwd, loadSessionId) {
 	const host = spawnHost(agent, cwd);
 	host.sessionId = undefined;
 	host.modelId = undefined;
@@ -293,8 +333,28 @@ async function openHost(agent, cwd) {
 	try {
 		const ms = startupMs(agent);
 		await withTimeout(host.connection.initialize({ protocolVersion: 1, clientCapabilities: {} }), ms, `${agent.name ?? agent.provider} initialize`);
-		const session = await withTimeout(host.connection.newSession({ cwd, mcpServers: [] }), ms, `${agent.name ?? agent.provider} session/new`);
-		host.sessionId = session.sessionId;
+		let loaded = false;
+		if (loadSessionId) {
+			host.sink = () => {};
+			try {
+				await withTimeout(
+					host.connection.loadSession({ sessionId: loadSessionId, cwd, mcpServers: [] }),
+					ms,
+					`${agent.name ?? agent.provider} session/load`,
+				);
+				host.sessionId = loadSessionId;
+				loaded = true;
+			} catch {
+				// A stale or unavailable ACP session falls back to a fresh one below.
+			} finally {
+				host.sink = undefined;
+			}
+		}
+		if (!loaded) {
+			const session = await withTimeout(host.connection.newSession({ cwd, mcpServers: [] }), ms, `${agent.name ?? agent.provider} session/new`);
+			host.sessionId = session.sessionId;
+		}
+		host.fresh = !loaded;
 		// Claude Code starts ACP sessions in `auto`, whose classifier can deny a
 		// destructive action before the adapter sends requestPermission to the
 		// bridge. Switch the session before the first prompt; an adapter without
@@ -323,25 +383,25 @@ function trackHost(key, host) {
 	);
 }
 
-async function ensureHost(agent, key, cwd) {
+async function ensureHost(agent, key, cwd, loadSessionId) {
 	let host = hosts.get(key);
 	if (host) return host;
-	host = await openHost(agent, cwd);
+	host = await openHost(agent, cwd, loadSessionId);
 	hosts.set(key, host);
 	trackHost(key, host);
 	return host;
 }
 
-async function resetHost(agent, key, cwd) {
+async function resetHost(agent, key, cwd, loadSessionId) {
 	const old = hosts.get(key);
 	if (old) dropHost(key, old);
-	const host = await openHost(agent, cwd);
+	const host = await openHost(agent, cwd, loadSessionId);
 	hosts.set(key, host);
 	trackHost(key, host);
 	return host;
 }
 
-/** Bring a fresh ACP session up to omp's compacted context without streaming the restore turn. */
+/** Fallback when an ACP session cannot be loaded: seed omp's transcript without streaming it. */
 async function seedHost(host, context, beforeIndex, signal, reason = "compacted") {
 	pauseIdle(host);
 	const limit = beforeIndex >= 0 ? beforeIndex : context.messages.length;
@@ -532,8 +592,10 @@ function register(pi, agent) {
 				const out = writer(model, stream);
 				const key = `${agent.provider}\0${options.sessionId ?? "single"}`;
 				const cwd = options.cwd ?? process.cwd();
+				const acpKey = acpSessionKey(agent, options, context);
 				try {
 					const messages = context.messages ?? [];
+					const storedAcp = lastUserMessage(messages).index > 0 ? loadAcpSession(acpKey) : undefined;
 					if (isSummaryRequest(context)) {
 						// Summarization is one-shot. A fresh ACP session keeps the live
 						// conversation from accumulating summary prompts and replies.
@@ -565,12 +627,12 @@ function register(pi, agent) {
 						return;
 					}
 
-					let host = await ensureHost(agent, key, cwd);
+					let host = await ensureHost(agent, key, cwd, storedAcp);
 					if (host.busy) {
 						// A previous ACP prompt is still in flight. Start a clean session
-						// rather than queueing the new user turn behind it; the seed below
-						// restores the conversation.
-						host = await resetHost(agent, key, cwd);
+						// rather than queueing the new user turn behind it; loading it
+						// preserves Claude's native context when the ACP session exists.
+						host = await resetHost(agent, key, cwd, host.sessionId);
 					}
 					pauseIdle(host);
 					await configure(host, model.id, options.reasoning);
@@ -602,6 +664,7 @@ function register(pi, agent) {
 						}
 						host.fresh = false;
 					}
+					if (acpKey) saveAcpSession(acpKey, host.sessionId);
 					host.sink = notification => deliver(host, out, notification);
 					host.usageUpdate = undefined;
 					host.toolStatus = new Map();

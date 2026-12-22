@@ -395,13 +395,16 @@ silent. If no tool is active and the model has not sent an update, it emits a
 `waiting for response` line with the elapsed time. The 10-minute idle stop is
 paused for the duration of a prompt as well.
 
-A resumed omp session starts a fresh ACP session: the bridge seeds the prior
-conversation (text, tool results, and tool-call names/arguments) before the live
-prompt, so `--resume` does not lose the context native Claude Code would keep.
-Compaction resets use the same seed. A cancelled prompt drops the host instead
-of leaving it busy, so the next user message starts a clean session and is not
-queued behind the abandoned turn. Compaction methods are pinned to `soft`,
-because that seed is text-only and cannot replay snapcompact's image archive.
+The bridge persists each ACP `sessionId` under the omp session id in
+`~/.omp/agent/acp-sessions.json` (`ACP_SESSION_STORE` overrides the path). A
+resumed omp session calls ACP `session/load`, so Claude replays its own history
+instead of receiving a serialized copy. If the stored session is gone, the
+bridge falls back to `session/new` and seeds the prior transcript (text, tool
+results, and tool-call names/arguments). Compaction resets use that seed.
+A cancelled prompt drops the host instead of leaving it busy; the next user
+message loads the saved session or seeds a fresh one, so it is not queued behind
+the abandoned turn. Compaction methods are pinned to `soft`, because that seed
+is text-only and cannot replay snapcompact's image archive.
 
 ### Model Configuration
 
