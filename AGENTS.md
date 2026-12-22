@@ -407,6 +407,9 @@ the abandoned turn. Compaction methods are pinned to `soft`, because that seed
 is text-only and cannot replay snapcompact's image archive. Soft compaction and
 the seed emit `Compacting context`/`Restoring context` heartbeats with elapsed
 time; the reset is quiet by nature, but it no longer looks like a dead process.
+ACP `agent_message_chunk` images are converted to omp `ImageContent`
+(`{type:"image", data, mimeType}`) and emitted as `image_end`; text-only chunks
+would silently drop them.
 
 ### Model Configuration
 

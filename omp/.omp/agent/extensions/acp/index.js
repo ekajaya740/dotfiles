@@ -254,6 +254,12 @@ function formatAge(ms) {
 	return seconds >= 60 ? `${Math.floor(seconds / 60)}m${String(seconds % 60).padStart(2, "0")}s` : `${seconds}s`;
 }
 
+function imageBlock(content) {
+	if (typeof content?.data !== "string" || typeof content?.mimeType !== "string") return;
+	if (!content.mimeType.startsWith("image/") || !content.data) return;
+	return { type: "image", data: content.data, mimeType: content.mimeType };
+}
+
 function deliver(host, out, notification) {
 	const update = notification?.update;
 	if (!update) return;
@@ -294,6 +300,12 @@ function deliver(host, out, notification) {
 	if (update.sessionUpdate === "agent_message_chunk" && update.content?.type === "text") {
 		host.activity?.();
 		out.text(update.content.text);
+	} else if (update.sessionUpdate === "agent_message_chunk" && update.content?.type === "image") {
+		const image = imageBlock(update.content);
+		if (image) {
+			host.activity?.();
+			out.image(image);
+		}
 	} else if ((update.sessionUpdate === "agent_thought_chunk" || update.sessionUpdate === "agent_thought") && typeof update.content?.text === "string") {
 		host.activity?.();
 		out.thinking(update.content.text);
@@ -562,6 +574,13 @@ function writer(model, stream) {
 			}
 			output.content[thinkingIndex].thinking += delta;
 			stream.push({ type: "thinking_delta", contentIndex: thinkingIndex, delta, partial: output });
+		},
+		image(content) {
+			if (!content?.data || !content?.mimeType || stream.done) return;
+			endText();
+			endThinking();
+			output.content.push({ type: "image", data: content.data, mimeType: content.mimeType });
+			stream.push({ type: "image_end", contentIndex: output.content.length - 1, content: output.content.at(-1), partial: output });
 		},
 		done(usageUpdate, _usage, stopReason) {
 			if (stream.done) return;
