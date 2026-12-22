@@ -406,11 +406,16 @@ async function resetHost(agent, key, cwd, loadSessionId) {
 }
 
 /** Fallback when an ACP session cannot be loaded: seed omp's transcript without streaming it. */
-async function seedHost(host, context, beforeIndex, signal, reason = "compacted") {
+async function seedHost(host, context, beforeIndex, signal, reason = "compacted", out) {
 	pauseIdle(host);
 	const limit = beforeIndex >= 0 ? beforeIndex : context.messages.length;
 	const transcript = serializeContext(context.messages.slice(0, limit));
 	if (!transcript) return;
+	const started = Date.now();
+	host.emitProgress = () => {
+		const label = reason === "resumed" ? "Restoring context" : "Compacting context";
+		out?.thinking(`\n[${label} · ${formatAge(Date.now() - started)}]\n`);
+	};
 	const intro = reason === "resumed"
 		? "This is a resumed conversation. The transcript below is prior context, not a new request."
 		: "The conversation history was compacted. The transcript below is prior context, not a new request.";
@@ -438,6 +443,7 @@ async function seedHost(host, context, beforeIndex, signal, reason = "compacted"
 		signal?.removeEventListener("abort", onAbort);
 		host.usageUpdate = undefined;
 		host.sink = undefined;
+		host.emitProgress = undefined;
 	}
 }
 
@@ -611,6 +617,8 @@ function register(pi, agent) {
 							await configure(host, model.id, options.reasoning);
 							host.sink = notification => deliver(host, out, notification);
 							host.usageUpdate = undefined;
+							const started = Date.now();
+							host.emitProgress = () => out.thinking(`\n[Compacting context · ${formatAge(Date.now() - started)}]\n`);
 							const system = (context.systemPrompt ?? []).join("\n\n").trim();
 							const text = lastUserMessage(messages).text;
 							const result = await promptWithIdle(
@@ -628,6 +636,7 @@ function register(pi, agent) {
 							}
 							out.done(host.usageUpdate, undefined, result?.stopReason);
 						} finally {
+							host.emitProgress = undefined;
 							host.close();
 						}
 						return;
@@ -653,7 +662,7 @@ function register(pi, agent) {
 						await configure(host, model.id, options.reasoning);
 						host.busy = true;
 						try {
-							await seedHost(host, context, lastUserMessage(messages).index, options.signal, "compacted");
+							await seedHost(host, context, lastUserMessage(messages).index, options.signal, "compacted", out);
 							host.epoch = rewriteAt;
 							host.fresh = false;
 						} catch (error) {
@@ -664,7 +673,7 @@ function register(pi, agent) {
 						const beforeIndex = lastUserMessage(messages).index;
 						if (beforeIndex > 0) {
 							try {
-								await seedHost(host, context, beforeIndex, options.signal, "resumed");
+								await seedHost(host, context, beforeIndex, options.signal, "resumed", out);
 							} catch (error) {
 								dropHost(key, host);
 								throw error;

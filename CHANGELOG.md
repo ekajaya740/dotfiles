@@ -8,6 +8,15 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.17.3] - 2026-12-22
+
+### Fixed
+
+- **ACP compaction no longer looks stopped.** Soft compaction and the
+  post-compaction context seed now emit `Compacting context` and
+  `Restoring context` heartbeats with elapsed time, so the quiet reset does not
+  look like a dead process.
+
 ## [1.17.2] - 2026-12-22
 
 ### Documentation

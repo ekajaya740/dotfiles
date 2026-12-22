@@ -404,7 +404,9 @@ results, and tool-call names/arguments). Compaction resets use that seed.
 A cancelled prompt drops the host instead of leaving it busy; the next user
 message loads the saved session or seeds a fresh one, so it is not queued behind
 the abandoned turn. Compaction methods are pinned to `soft`, because that seed
-is text-only and cannot replay snapcompact's image archive.
+is text-only and cannot replay snapcompact's image archive. Soft compaction and
+the seed emit `Compacting context`/`Restoring context` heartbeats with elapsed
+time; the reset is quiet by nature, but it no longer looks like a dead process.
 
 ### Model Configuration
 
