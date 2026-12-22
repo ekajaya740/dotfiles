@@ -15,7 +15,7 @@
 //   startupEnv    env var: startup timeout in ms
 //   models        model catalog exposed to omp
 //
-// Generic overrides: ACP_STARTUP_MS, ACP_PROMPT_MS, and ACP_APPROVE
+// Generic overrides: ACP_STARTUP_MS, ACP_PROMPT_IDLE_MS, and ACP_APPROVE
 // ("0" declines).
 //
 // The bridge also keeps omp's context accounting and Claude's session aligned:
@@ -32,7 +32,7 @@ import { ClientSideConnection, ndJsonStream } from "@oh-my-pi/pi-utils/acp";
 
 const IDLE_STOP_MS = 10 * 60_000;
 const DEFAULT_STARTUP_MS = 60_000;
-const DEFAULT_PROMPT_MS = 15 * 60_000;
+const DEFAULT_PROMPT_IDLE_MS = 15 * 60_000;
 const EFFORT = { minimal: "low", low: "low", medium: "medium", high: "high", xhigh: "high", max: "high" };
 
 // Used only when agents.json is missing or unreadable, so a broken config
@@ -181,6 +181,7 @@ function spawnHost(agent, cwd) {
 function deliver(host, out, notification) {
 	const update = notification?.update;
 	if (!update) return;
+	host.activity?.();
 	if (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") {
 		// Tool work happens inside the ACP agent, so without this the omp stream
 		// looks idle while Claude runs Bash, MCP tools, or subagents.
@@ -231,6 +232,7 @@ async function openHost(agent, cwd) {
 	host.usageUpdate = undefined;
 	host.toolStatus = undefined;
 	host.toolTitles = undefined;
+	host.activity = undefined;
 	host.epoch = undefined;
 	// An ephemeral host has no map entry to clean it up.
 	host.child.exited.catch(() => {});
@@ -304,9 +306,10 @@ async function seedHost(host, context, beforeIndex, signal) {
 	host.usageUpdate = undefined;
 	host.sink = () => {};
 	try {
-		const result = await withTimeout(
+		const result = await promptWithIdle(
+			host,
 			host.connection.prompt({ sessionId: host.sessionId, prompt: [{ type: "text", text }] }),
-			promptMs(),
+			promptIdleMs(),
 			"ACP context restore",
 		);
 		if (result?.stopReason === "cancelled") throw new Error("ACP context restore cancelled");
@@ -317,9 +320,29 @@ async function seedHost(host, context, beforeIndex, signal) {
 	}
 }
 
-function promptMs() {
-	const value = Number(envValue("ACP_PROMPT_MS"));
-	return Number.isFinite(value) && value > 0 ? value : DEFAULT_PROMPT_MS;
+function promptIdleMs() {
+	const value = Number(envValue("ACP_PROMPT_IDLE_MS"));
+	return Number.isFinite(value) && value > 0 ? value : DEFAULT_PROMPT_IDLE_MS;
+}
+
+/** Reject only when the adapter has sent nothing for `ms`, not on elapsed time. */
+function promptWithIdle(host, promise, ms, label) {
+	let timer;
+	let rejectIdle;
+	const idle = new Promise((_, reject) => {
+		rejectIdle = reject;
+	});
+	const arm = () => {
+		clearTimeout(timer);
+		timer = setTimeout(() => rejectIdle(new Error(`${label} idle for ${ms}ms`)), ms);
+		timer.unref?.();
+	};
+	host.activity = arm;
+	arm();
+	return Promise.race([promise, idle]).finally(() => {
+		clearTimeout(timer);
+		if (host.activity === arm) host.activity = undefined;
+	});
 }
 
 async function configure(host, modelId, effort) {
@@ -451,12 +474,13 @@ function register(pi, agent) {
 							host.usageUpdate = undefined;
 							const system = (context.systemPrompt ?? []).join("\n\n").trim();
 							const text = lastUserMessage(messages).text;
-							const result = await withTimeout(
+							const result = await promptWithIdle(
+								host,
 								host.connection.prompt({
 									sessionId: host.sessionId,
 									prompt: [{ type: "text", text: system ? `${system}\n\n${text}` : text }],
 								}),
-								promptMs(),
+								promptIdleMs(),
 								`${agent.name ?? agent.provider} summary`,
 							);
 							if (result?.stopReason === "cancelled") {
@@ -499,14 +523,15 @@ function register(pi, agent) {
 					const text = lastUserMessage(messages).text;
 					let result;
 					try {
-						result = await withTimeout(
+						result = await promptWithIdle(
+							host,
 							Promise.race([
 								host.connection.prompt({ sessionId: host.sessionId, prompt: [{ type: "text", text }] }),
 								host.child.exited.then(code => {
 									throw new Error(`${agent.name ?? agent.provider} ACP adapter exited (${code})`);
 								}),
 							]),
-							promptMs(),
+							promptIdleMs(),
 							`${agent.name ?? agent.provider} prompt`,
 						);
 					} catch (error) {

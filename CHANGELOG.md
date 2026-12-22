@@ -32,9 +32,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   cannot deny a destructive tool before the adapter asks the bridge. Adapters
   without session modes keep their default.
 - **ACP work no longer looks idle.** `tool_call` and `tool_call_update`
-  notifications are forwarded as thinking snippets, and a prompt now times out
-  after 15 minutes (`ACP_PROMPT_MS`), closing the host so omp can retry instead
-  of showing an indefinite wait.
+  notifications are forwarded as thinking snippets, and a prompt now fails after
+  15 minutes without a stream update (`ACP_PROMPT_IDLE_MS`), closing the host so
+  omp can retry instead of showing an indefinite wait.
 
 ## [1.16.0] - 2026-12-22
 

@@ -381,10 +381,10 @@ the bridge. Adapters without session modes keep their default after the
 
 ACP tool calls and subagents run inside the adapter, so the bridge forwards
 their `tool_call`/`tool_call_update` statuses as thinking snippets; otherwise
-omp's stream looks idle while Claude works. A prompt is capped at 15 minutes by
-default (`ACP_PROMPT_MS` overrides it); on timeout the host is closed so omp can
-retry instead of waiting forever. The 10-minute idle stop is paused for the
-duration of a prompt, so it cannot close an active request first.
+omp's stream looks idle while Claude works. A prompt is failed after 15 minutes
+without any stream update (`ACP_PROMPT_IDLE_MS` overrides it); the host is then
+closed so omp can retry instead of waiting forever. The 10-minute idle stop is
+paused for the duration of a prompt, so it cannot close an active request first.
 
 ### Model Configuration
 
