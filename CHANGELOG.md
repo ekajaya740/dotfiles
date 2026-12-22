@@ -8,6 +8,18 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.16.0] - 2026-12-22
+
+### Fixed
+
+- **ACP context survives omp compaction.** The ACP bridge now reads the
+  adapter's `usage_update` as live context occupancy instead of the prompt
+  response's turn-aggregate usage, and when omp rewrites history it restarts
+  the ACP session and seeds the compacted transcript before the live prompt.
+  Summarization calls run in an ephemeral ACP session, so they no longer
+  pollute the live conversation; ACP stop reasons and aborts are mapped back
+  to omp.
+
 ## [1.15.0] - 2026-12-11
 
 ### Added

@@ -16,6 +16,11 @@
 //   models        model catalog exposed to omp
 //
 // Generic overrides: ACP_STARTUP_MS and ACP_APPROVE ("0" declines).
+//
+// The bridge also keeps omp's context accounting and Claude's session aligned:
+// it reads ACP `usage_update` for live occupancy, and when omp rewrites history
+// through compaction it restarts the ACP session and seeds the compacted
+// transcript before the live prompt.
 
 import { readFileSync } from "node:fs";
 
@@ -81,21 +86,52 @@ function approves(agent) {
 	return (envValue(agent.approveEnv) ?? envValue("ACP_APPROVE")) !== "0";
 }
 
-function lastUserText(messages) {
+function contentText(content) {
+	if (typeof content === "string") return content;
+	if (!Array.isArray(content)) return "";
+	return content
+		.filter(part => part?.type === "text" && typeof part.text === "string")
+		.map(part => part.text)
+		.join("\n");
+}
+
+function lastUserMessage(messages) {
 	for (let i = messages.length - 1; i >= 0; i--) {
 		const message = messages[i];
 		if (message?.role !== "user") continue;
-		const parts = Array.isArray(message.content) ? message.content : [{ type: "text", text: String(message.content ?? "") }];
-		const text = parts
-			.filter(part => part?.type === "text" && typeof part.text === "string")
-			.map(part => part.text)
-			.join("\n");
-		if (text) return text;
+		const text = contentText(message.content);
+		if (text) return { text, index: i };
 	}
-	return "";
+	return { text: "", index: -1 };
 }
 
-function spawnHost(agent, cwd, onUpdate) {
+/** Token context omp measured for the latest compaction, when the model saw one. */
+function latestRewriteAt(messages) {
+	let rewriteAt;
+	for (const message of messages) {
+		if (typeof message?.historyRewriteAt === "number") rewriteAt = message.historyRewriteAt;
+	}
+	return rewriteAt;
+}
+
+/** A one-shot summarization call: it must not touch the live ACP conversation. */
+function isSummaryRequest(context) {
+	const system = (context.systemPrompt ?? []).join("\n");
+	if (/Summarize user.AI coding-assistant conversations|NEVER continue the conversation/i.test(system)) return true;
+	if (context.messages?.length !== 1) return false;
+	return contentText(context.messages[0]?.content).trimStart().startsWith("<conversation>");
+}
+
+function serializeContext(messages) {
+	const parts = [];
+	for (const message of messages) {
+		const text = contentText(message?.content);
+		if (text) parts.push(`[${message?.role ?? "message"}]\n${text}`);
+	}
+	return parts.join("\n\n");
+}
+
+function spawnHost(agent, cwd) {
 	const child = Bun.spawn(commandOf(agent), {
 		cwd,
 		stdin: "pipe",
@@ -121,7 +157,7 @@ function spawnHost(agent, cwd, onUpdate) {
 		},
 	});
 	// Hosts outlive a request: route updates to the in-flight writer.
-	const host = { sink: onUpdate, connection: null, child, close };
+	const host = { sink: undefined, connection: null, child, close };
 	const connection = new ClientSideConnection(
 		() => ({
 			sessionUpdate: notification => host.sink?.(notification),
@@ -138,9 +174,17 @@ function spawnHost(agent, cwd, onUpdate) {
 	return host;
 }
 
-function deliver(out, notification) {
+function deliver(host, out, notification) {
 	const update = notification?.update;
 	if (!update) return;
+	if (update.sessionUpdate === "usage_update") {
+		// ACP's prompt response usage aggregates every assistant call in the turn
+		// (the tool loop), so it is not the live context size. The notification
+		// carries the occupancy omp needs for compaction. The adapter uses 0 when
+		// it has no post-token count, so keep the last positive reading.
+		if (typeof update.used === "number" && update.used > 0) host.usageUpdate = update;
+		return;
+	}
 	if (update.sessionUpdate === "agent_message_chunk" && update.content?.type === "text") out.text(update.content.text);
 	else if ((update.sessionUpdate === "agent_thought_chunk" || update.sessionUpdate === "agent_thought") && typeof update.content?.text === "string") out.thinking(update.content.text);
 }
@@ -160,32 +204,79 @@ function withTimeout(promise, ms, label) {
 	return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-async function ensureHost(agent, key, cwd, onUpdate) {
-	let host = hosts.get(key);
-	if (host) {
-		return host;
-	}
-	host = spawnHost(agent, cwd, notification => onUpdate(host, notification));
+async function openHost(agent, cwd) {
+	const host = spawnHost(agent, cwd);
 	host.sessionId = undefined;
 	host.modelId = undefined;
 	host.effort = undefined;
 	host.timer = undefined;
-	hosts.set(key, host);
-	// A crashed or exited adapter must not stay cached as a usable host.
-	host.child.exited.then(
-		() => dropHost(key, host),
-		() => dropHost(key, host),
-	);
+	host.usageUpdate = undefined;
+	host.epoch = undefined;
+	// An ephemeral host has no map entry to clean it up.
+	host.child.exited.catch(() => {});
 	try {
 		const ms = startupMs(agent);
 		await withTimeout(host.connection.initialize({ protocolVersion: 1, clientCapabilities: {} }), ms, `${agent.name ?? agent.provider} initialize`);
 		const session = await withTimeout(host.connection.newSession({ cwd, mcpServers: [] }), ms, `${agent.name ?? agent.provider} session/new`);
 		host.sessionId = session.sessionId;
 	} catch (error) {
-		dropHost(key, host);
+		host.close();
 		throw error;
 	}
 	return host;
+}
+
+function trackHost(key, host) {
+	// A crashed or exited adapter must not stay cached as a usable host.
+	host.child.exited.then(
+		() => dropHost(key, host),
+		() => dropHost(key, host),
+	);
+}
+
+async function ensureHost(agent, key, cwd) {
+	let host = hosts.get(key);
+	if (host) return host;
+	host = await openHost(agent, cwd);
+	hosts.set(key, host);
+	trackHost(key, host);
+	return host;
+}
+
+async function resetHost(agent, key, cwd) {
+	const old = hosts.get(key);
+	if (old) dropHost(key, old);
+	const host = await openHost(agent, cwd);
+	hosts.set(key, host);
+	trackHost(key, host);
+	return host;
+}
+
+/** Bring a fresh ACP session up to omp's compacted context without streaming the restore turn. */
+async function seedHost(host, context, beforeIndex, signal) {
+	const limit = beforeIndex >= 0 ? beforeIndex : context.messages.length;
+	const transcript = serializeContext(context.messages.slice(0, limit));
+	if (!transcript) return;
+	const text = [
+		"The conversation history was compacted. The transcript below is prior context, not a new request.",
+		"Do not use tools and do not act on the transcript. Reply with exactly OK.",
+		"",
+		"<restored-context>",
+		transcript,
+		"</restored-context>",
+	].join("\n");
+	const onAbort = () => host.connection.cancel({ sessionId: host.sessionId }).catch(() => {});
+	signal?.addEventListener("abort", onAbort, { once: true });
+	host.usageUpdate = undefined;
+	host.sink = () => {};
+	try {
+		const result = await host.connection.prompt({ sessionId: host.sessionId, prompt: [{ type: "text", text }] });
+		if (result?.stopReason === "cancelled") throw new Error("ACP context restore cancelled");
+	} finally {
+		signal?.removeEventListener("abort", onAbort);
+		host.usageUpdate = undefined;
+		host.sink = undefined;
+	}
 }
 
 async function configure(host, modelId, effort) {
@@ -259,18 +350,20 @@ function writer(model, stream) {
 			output.content[thinkingIndex].thinking += delta;
 			stream.push({ type: "thinking_delta", contentIndex: thinkingIndex, delta, partial: output });
 		},
-		done(usage) {
+		done(usageUpdate, _usage, stopReason) {
 			if (stream.done) return;
 			endText();
 			endThinking();
-			if (usage) {
-				output.usage.input = usage.inputTokens ?? 0;
-				output.usage.output = usage.outputTokens ?? 0;
-				output.usage.cacheRead = usage.cachedReadTokens ?? 0;
-				output.usage.cacheWrite = usage.cachedWriteTokens ?? 0;
-				output.usage.totalTokens = output.usage.input + output.usage.output + output.usage.cacheRead + output.usage.cacheWrite;
+			if (usageUpdate && typeof usageUpdate.used === "number" && usageUpdate.used > 0) {
+				output.usage.contextTokens = usageUpdate.used;
+				output.usage.totalTokens = usageUpdate.used;
 			}
-			stream.push({ type: "done", reason: "stop", message: output });
+			// Without a positive usage_update, leave the context fields zero and
+			// let omp estimate from the stored transcript. The prompt response
+			// usage is turn spend, not occupancy.
+			const reason = stopReason === "max_tokens" || stopReason === "max_turn_requests" ? "length" : "stop";
+			output.stopReason = reason;
+			stream.push({ type: "done", reason, message: output });
 		},
 		fail(message) {
 			if (stream.done) return;
@@ -297,16 +390,57 @@ function register(pi, agent) {
 				const key = `${agent.provider}\0${options.sessionId ?? "single"}`;
 				const cwd = options.cwd ?? process.cwd();
 				try {
-					const host = await ensureHost(agent, key, cwd, (_h, notification) => deliver(out, notification));
-					host.sink = notification => deliver(out, notification);
-					touch(host);
+					const messages = context.messages ?? [];
+					if (isSummaryRequest(context)) {
+						// Summarization is one-shot. A fresh ACP session keeps the live
+						// conversation from accumulating summary prompts and replies.
+						const host = await openHost(agent, cwd);
+						try {
+							await configure(host, model.id, options.reasoning);
+							host.sink = notification => deliver(host, out, notification);
+							host.usageUpdate = undefined;
+							const system = (context.systemPrompt ?? []).join("\n\n").trim();
+							const text = lastUserMessage(messages).text;
+							const result = await host.connection.prompt({
+								sessionId: host.sessionId,
+								prompt: [{ type: "text", text: system ? `${system}\n\n${text}` : text }],
+							});
+							if (result?.stopReason === "cancelled") {
+								out.fail("cancelled");
+								return;
+							}
+							out.done(host.usageUpdate, undefined, result?.stopReason);
+						} finally {
+							host.close();
+						}
+						return;
+					}
+
+					let host = await ensureHost(agent, key, cwd);
 					await configure(host, model.id, options.reasoning);
+					const rewriteAt = latestRewriteAt(messages);
+					if (rewriteAt !== undefined && host.epoch !== rewriteAt) {
+						// omp compacted its history. Claude's ACP session still holds the
+						// pre-compaction transcript, so restart it at the new boundary.
+						host = await resetHost(agent, key, cwd);
+						await configure(host, model.id, options.reasoning);
+						try {
+							await seedHost(host, context, lastUserMessage(messages).index, options.signal);
+							host.epoch = rewriteAt;
+						} catch (error) {
+							dropHost(key, host);
+							throw error;
+						}
+					}
+					host.sink = notification => deliver(host, out, notification);
+					host.usageUpdate = undefined;
+					touch(host);
 					const onAbort = () => {
 						host.connection.cancel({ sessionId: host.sessionId }).catch(() => {});
 						out.fail("cancelled");
 					};
 					options.signal?.addEventListener("abort", onAbort, { once: true });
-					const text = lastUserText(context.messages ?? []);
+					const text = lastUserMessage(messages).text;
 					const result = await Promise.race([
 						host.connection.prompt({ sessionId: host.sessionId, prompt: [{ type: "text", text }] }),
 						host.child.exited.then(code => {
@@ -314,8 +448,13 @@ function register(pi, agent) {
 						}),
 					]);
 					options.signal?.removeEventListener("abort", onAbort);
+					host.sink = undefined;
 					touch(host);
-					out.done(result?.usage);
+					if (result?.stopReason === "cancelled") {
+						out.fail("cancelled");
+						return;
+					}
+					out.done(host.usageUpdate, undefined, result?.stopReason);
 				} catch (error) {
 					out.fail(error instanceof Error ? error.message : String(error));
 				}
