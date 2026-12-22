@@ -8,6 +8,21 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.17.8] - 2026-12-22
+
+### Fixed
+
+- **ACP background work stays visible in omp.** Claude's background Bash and
+  Monitor notifications arrive after the ACP prompt returns. The bridge now
+  keeps a background sink and forwards the follow-up text and tool status as a
+  display-only `acp-background` custom message instead of dropping it.
+- **Cleaner ACP tool status.** Streamed tool titles are debounced, Bash
+  descriptions are preferred, and status-less updates no longer flap between
+  `pending`, `running`, and `completed`. Internal `ToolSearch` calls are hidden.
+  Completing a background Bash or Monitor no longer reads as the work ending:
+  it reports `Background command started · … · ID …` or
+  `Monitor armed · task … · expires in …` instead.
+
 ## [1.17.7] - 2026-12-22
 
 ### Changed

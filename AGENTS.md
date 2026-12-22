@@ -395,6 +395,22 @@ silent. If no tool is active and the model has not sent an update, it emits a
 `waiting for response` line with the elapsed time. The 10-minute idle stop is
 paused for the duration of a prompt as well.
 
+Tool status is debounced (250ms, 700ms for generic titles) so streamed input
+updates settle into one line; `rawInput.description` is preferred over the raw
+command, `ToolSearch` is suppressed, and only explicit ACP status changes emit
+lines. A `Monitor` tool call completes immediately after arming a watch, and a
+background Bash call completes immediately after spawning; label those
+`Monitor armed · task … · expires in …` and `Background command started · … ·
+ID …` rather than `completed`.
+
+ACP sends autonomous follow-up updates after the prompt returns when a
+background Bash or Monitor fires. The host keeps a background sink after
+`out.done` and forwards those updates as display-only `acp-background` custom
+messages through `pi.sendMessage(..., { triggerTurn: false })`, debounced into
+one message per quiet window. Never drop them by clearing `host.sink` at prompt
+end, and do not trigger a second model turn — Claude has already processed the
+event inside its own session.
+
 The bridge persists each ACP `sessionId` under the omp session id in
 `~/.omp/agent/acp-sessions.json` (`ACP_SESSION_STORE` overrides the path). A
 resumed omp session calls ACP `session/load`, so Claude replays its own history

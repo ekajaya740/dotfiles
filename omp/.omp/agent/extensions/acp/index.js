@@ -237,6 +237,12 @@ function spawnHost(agent, cwd) {
 }
 
 const ACTIVE_TOOL_STATUSES = new Set(["pending", "in_progress", "running"]);
+const GENERIC_TOOL_TITLES = new Set(["Terminal", "Bash", "Monitor", "ToolSearch", "tool", "Tool"]);
+const SILENT_TOOL_NAMES = new Set(["ToolSearch"]);
+const TOOL_TITLE_LIMIT = 80;
+const TOOL_SETTLE_MS = 250;
+const GENERIC_TOOL_SETTLE_MS = 700;
+const BACKGROUND_FLUSH_MS = 900;
 
 function toolIsActive(host) {
 	if (!host.toolStatus) return false;
@@ -260,6 +266,122 @@ function imageBlock(content) {
 	return { type: "image", data: content.data, mimeType: content.mimeType };
 }
 
+function rawOutputText(output) {
+	if (typeof output === "string") return output;
+	if (Array.isArray(output)) return output.map(part => part?.type === "text" ? part.text ?? "" : "").join(" ");
+	return "";
+}
+
+function toolTitle(host, id, update) {
+	const description = typeof update?.rawInput?.description === "string" ? update.rawInput.description.trim() : "";
+	if (description) host.toolDescriptions?.set(id, description);
+	if (typeof update?.title === "string" && update.title.trim()) host.toolTitles?.set(id, update.title);
+	const raw = host.toolDescriptions?.get(id) ?? host.toolTitles?.get(id) ?? update?.title ?? update?.name ?? update?.kind ?? "tool";
+	const title = String(raw).replace(/\s+/g, " ").trim() || "tool";
+	return title.length > TOOL_TITLE_LIMIT ? `${title.slice(0, TOOL_TITLE_LIMIT - 1).trimEnd()}…` : title;
+}
+
+function toolLabel(host, id, status) {
+	const title = toolTitle(host, id);
+	if (status === "completed") {
+		const raw = rawOutputText(host.toolRawOutputs?.get(id));
+		// ACP tool calls complete when an asynchronous Monitor is armed; they do
+		// not stay open for the lifetime of the watch. Say what actually happened.
+		const monitor = raw.match(/^Monitor started \(task ([^,\s)]+)[^)]*expires in ([^ ;,)]+)/);
+		if (monitor) return `Monitor armed · task ${monitor[1]} · expires in ${monitor[2]}`;
+		const background = raw.match(/^Command running in background with ID:\s*([^\s.]+)\./);
+		if (background) return `Background command started · ${title} · ID ${background[1]}`;
+	}
+	return status ? `${title} · ${status}` : title;
+}
+
+function clearToolTimers(host) {
+	for (const timer of host.toolFlushTimers?.values() ?? []) clearTimeout(timer);
+	host.toolFlushTimers?.clear();
+}
+
+function flushTool(host, out, id) {
+	const status = host.toolStatus?.get(id);
+	if (!status) return;
+	const timer = host.toolFlushTimers?.get(id);
+	if (timer) clearTimeout(timer);
+	host.toolFlushTimers?.delete(id);
+	const label = toolLabel(host, id, status);
+	if (host.toolShown?.get(id) === label) return;
+	host.toolShown?.set(id, label);
+	host.toolShownStatus?.set(id, status);
+	out.thinking(`\n[${label}]\n`);
+}
+
+function scheduleToolFlush(host, out, id) {
+	const existing = host.toolFlushTimers?.get(id);
+	if (existing) clearTimeout(existing);
+	const title = toolTitle(host, id);
+	const generic = !host.toolDescriptions?.get(id) && GENERIC_TOOL_TITLES.has(title);
+	const timer = setTimeout(() => {
+		host.toolFlushTimers?.delete(id);
+		flushTool(host, out, id);
+	}, generic ? GENERIC_TOOL_SETTLE_MS : TOOL_SETTLE_MS);
+	timer.unref?.();
+	host.toolFlushTimers?.set(id, timer);
+}
+
+function queueBackground(host, text) {
+	if (!text || typeof host.pi?.sendMessage !== "function") return;
+	host.backgroundChunks ??= [];
+	host.backgroundChunks.push(text);
+	touch(host);
+	const length = host.backgroundChunks.reduce((sum, chunk) => sum + chunk.length, 0);
+	if (length >= 3000) {
+		flushBackground(host);
+		return;
+	}
+	clearTimeout(host.backgroundFlushTimer);
+	host.backgroundFlushTimer = setTimeout(() => flushBackground(host), BACKGROUND_FLUSH_MS);
+	host.backgroundFlushTimer.unref?.();
+}
+
+function flushBackground(host) {
+	clearTimeout(host.backgroundFlushTimer);
+	host.backgroundFlushTimer = undefined;
+	const chunks = host.backgroundChunks ?? [];
+	host.backgroundChunks = [];
+	const message = chunks.join("").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+	if (!message || typeof host.pi?.sendMessage !== "function") return;
+	try {
+		const pending = host.pi.sendMessage({
+			customType: "acp-background",
+			content: `**Claude Code background update**\n\n${message}`,
+			display: true,
+			attribution: "agent",
+		}, { triggerTurn: false });
+		pending?.catch?.(error => console.warn("[acp] background update failed", error));
+	} catch (error) {
+		console.warn("[acp] background update failed", error);
+	}
+}
+
+function backgroundWriter(host) {
+	return {
+		thinking: text => queueBackground(host, text),
+		text: text => queueBackground(host, text),
+		image: () => {},
+		done() {},
+		fail(message) {
+			queueBackground(host, `\n[ACP background error: ${message}]\n`);
+			flushBackground(host);
+		},
+	};
+}
+
+function attachBackgroundSink(host) {
+	if (typeof host.pi?.sendMessage !== "function") {
+		host.sink = undefined;
+		return;
+	}
+	host.sink = notification => deliver(host, backgroundWriter(host), notification);
+}
+
 function deliver(host, out, notification) {
 	const update = notification?.update;
 	if (!update) return;
@@ -268,15 +390,30 @@ function deliver(host, out, notification) {
 		// Tool work happens inside the ACP agent, so without this the omp stream
 		// looks idle while Claude runs Bash, MCP tools, or subagents.
 		const id = update.toolCallId ?? update.title ?? update.kind ?? "tool";
-		const status = update.status ?? "running";
 		host.toolStatus ??= new Map();
 		host.toolTitles ??= new Map();
+		host.toolNames ??= new Map();
+		host.toolDescriptions ??= new Map();
 		host.toolStartedAt ??= new Map();
-		if (typeof update.title === "string" && update.title.trim()) host.toolTitles.set(id, update.title);
-		if (host.toolStatus.get(id) === status) {
-			host.activity?.();
-			return;
+		host.toolRawOutputs ??= new Map();
+		host.toolShown ??= new Map();
+		host.toolShownStatus ??= new Map();
+		host.toolFlushTimers ??= new Map();
+		const previous = host.toolStatus.get(id);
+		let status = typeof update.status === "string" && update.status ? update.status : undefined;
+		if (!status) {
+			// ACP omits status on streaming rawInput/content updates. Do not turn
+			// those into fake running transitions; keep the last known state.
+			if (!previous) status = "pending";
+			else if (previous === "pending" && update.rawInput) status = "running";
+			else status = previous;
 		}
+		const name = typeof update.name === "string" ? update.name : undefined;
+		if (name) host.toolNames.set(id, name);
+		if (update.rawOutput !== undefined) host.toolRawOutputs.set(id, update.rawOutput);
+		const title = toolTitle(host, id, update);
+		const toolName = name ?? host.toolNames.get(id);
+		if (SILENT_TOOL_NAMES.has(toolName) || (title === "ToolSearch" && !host.toolDescriptions.get(id))) return;
 		host.toolStatus.set(id, status);
 		if (ACTIVE_TOOL_STATUSES.has(status)) {
 			if (!host.toolStartedAt.has(id)) host.toolStartedAt.set(id, Date.now());
@@ -284,8 +421,13 @@ function deliver(host, out, notification) {
 			host.toolStartedAt.delete(id);
 		}
 		host.activity?.();
-		const title = String(host.toolTitles.get(id) ?? update.title ?? update.kind ?? "tool").replace(/\s+/g, " ").trim().slice(0, 80);
-		out.thinking(`\n[${title}${status ? ` · ${status}` : ""}]\n`);
+		if (ACTIVE_TOOL_STATUSES.has(status)) {
+			if (host.toolShownStatus.get(id) !== status || host.toolFlushTimers.has(id)) scheduleToolFlush(host, out, id);
+		} else {
+			clearTimeout(host.toolFlushTimers.get(id));
+			host.toolFlushTimers.delete(id);
+			flushTool(host, out, id);
+		}
 		return;
 	}
 	if (update.sessionUpdate === "usage_update") {
@@ -317,6 +459,8 @@ function deliver(host, out, notification) {
 
 function dropHost(key, host) {
 	clearTimeout(host.timer);
+	clearTimeout(host.backgroundFlushTimer);
+	clearToolTimers(host);
 	host.close();
 	if (hosts.get(key) === host) hosts.delete(key);
 }
@@ -339,7 +483,15 @@ async function openHost(agent, cwd, loadSessionId, epoch) {
 	host.usageUpdate = undefined;
 	host.toolStatus = undefined;
 	host.toolTitles = undefined;
+	host.toolNames = undefined;
+	host.toolDescriptions = undefined;
 	host.toolStartedAt = undefined;
+	host.toolRawOutputs = undefined;
+	host.toolShown = undefined;
+	host.toolShownStatus = undefined;
+	host.toolFlushTimers = undefined;
+	host.backgroundChunks = undefined;
+	host.backgroundFlushTimer = undefined;
 	host.emitProgress = undefined;
 	host.activity = undefined;
 	host.epoch = undefined;
@@ -496,6 +648,7 @@ function promptWithIdle(host, promise, ms, label) {
 	return Promise.race([promise, idle]).finally(() => {
 		clearTimeout(timer);
 		clearInterval(heartbeat);
+		clearToolTimers(host);
 		if (host.activity === arm) host.activity = undefined;
 		host.promptStartedAt = undefined;
 		host.lastActivity = undefined;
@@ -705,19 +858,28 @@ function register(pi, agent) {
 						}
 						host.fresh = false;
 					}
+					host.pi = pi;
+					clearToolTimers(host);
 					if (acpKey) saveAcpSession(acpKey, host.sessionId, rewriteAt);
 					host.sink = notification => deliver(host, out, notification);
 					host.usageUpdate = undefined;
 					host.toolStatus = new Map();
 					host.toolTitles = new Map();
+					host.toolNames = new Map();
+					host.toolDescriptions = new Map();
 					host.toolStartedAt = new Map();
+					host.toolRawOutputs = new Map();
+					host.toolShown = new Map();
+					host.toolShownStatus = new Map();
+					host.toolFlushTimers = new Map();
 					host.emitProgress = () => {
 						const now = Date.now();
 						let active = 0;
 						for (const [id, status] of host.toolStatus ?? []) {
 							if (!ACTIVE_TOOL_STATUSES.has(status)) continue;
 							active += 1;
-							const title = String(host.toolTitles.get(id) ?? "tool").replace(/\s+/g, " ").trim().slice(0, 80);
+							if (host.toolShownStatus?.get(id) !== status) continue;
+							const title = toolTitle(host, id);
 							const started = host.toolStartedAt.get(id) ?? now;
 							out.thinking(`\n[${title} · ${status} · ${formatAge(now - started)}]\n`);
 						}
@@ -758,12 +920,17 @@ function register(pi, agent) {
 						host.emitProgress = undefined;
 						host.busy = false;
 					}
-					host.sink = undefined;
-					touch(host);
 					if (result?.stopReason === "cancelled") {
+						host.sink = undefined;
+						touch(host);
 						out.fail("cancelled");
 						return;
 					}
+					// ACP keeps the session alive for background Bash/Monitor work and
+					// sends its follow-up messages after this prompt returns. Do not drop
+					// them: forward them into omp as display-only custom messages.
+					attachBackgroundSink(host);
+					touch(host);
 					out.done(host.usageUpdate, undefined, result?.stopReason);
 				} catch (error) {
 					out.fail(error instanceof Error ? error.message : String(error));
