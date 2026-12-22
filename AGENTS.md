@@ -379,6 +379,13 @@ can deny a destructive tool before the adapter's `requestPermission` reaches
 the bridge. Adapters without session modes keep their default after the
 `session/set_mode` error is ignored.
 
+ACP tool calls and subagents run inside the adapter, so the bridge forwards
+their `tool_call`/`tool_call_update` statuses as thinking snippets; otherwise
+omp's stream looks idle while Claude works. A prompt is capped at 15 minutes by
+default (`ACP_PROMPT_MS` overrides it); on timeout the host is closed so omp can
+retry instead of waiting forever. The 10-minute idle stop is paused for the
+duration of a prompt, so it cannot close an active request first.
+
 ### Model Configuration
 
 All chat traffic rides the **Ollama Cloud Console connection** first: the

@@ -15,7 +15,8 @@
 //   startupEnv    env var: startup timeout in ms
 //   models        model catalog exposed to omp
 //
-// Generic overrides: ACP_STARTUP_MS and ACP_APPROVE ("0" declines).
+// Generic overrides: ACP_STARTUP_MS, ACP_PROMPT_MS, and ACP_APPROVE
+// ("0" declines).
 //
 // The bridge also keeps omp's context accounting and Claude's session aligned:
 // it reads ACP `usage_update` for live occupancy, and when omp rewrites history
@@ -31,6 +32,7 @@ import { ClientSideConnection, ndJsonStream } from "@oh-my-pi/pi-utils/acp";
 
 const IDLE_STOP_MS = 10 * 60_000;
 const DEFAULT_STARTUP_MS = 60_000;
+const DEFAULT_PROMPT_MS = 15 * 60_000;
 const EFFORT = { minimal: "low", low: "low", medium: "medium", high: "high", xhigh: "high", max: "high" };
 
 // Used only when agents.json is missing or unreadable, so a broken config
@@ -179,6 +181,20 @@ function spawnHost(agent, cwd) {
 function deliver(host, out, notification) {
 	const update = notification?.update;
 	if (!update) return;
+	if (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") {
+		// Tool work happens inside the ACP agent, so without this the omp stream
+		// looks idle while Claude runs Bash, MCP tools, or subagents.
+		const id = update.toolCallId ?? update.title ?? update.kind ?? "tool";
+		const status = update.status ?? "running";
+		host.toolStatus ??= new Map();
+		host.toolTitles ??= new Map();
+		if (typeof update.title === "string" && update.title.trim()) host.toolTitles.set(id, update.title);
+		if (host.toolStatus.get(id) === status) return;
+		host.toolStatus.set(id, status);
+		const title = String(host.toolTitles.get(id) ?? update.title ?? update.kind ?? "tool").replace(/\s+/g, " ").trim().slice(0, 80);
+		out.thinking(`\n[${title}${status ? ` · ${status}` : ""}]\n`);
+		return;
+	}
 	if (update.sessionUpdate === "usage_update") {
 		// ACP's prompt response usage aggregates every assistant call in the turn
 		// (the tool loop), so it is not the live context size. The notification
@@ -213,6 +229,8 @@ async function openHost(agent, cwd) {
 	host.effort = undefined;
 	host.timer = undefined;
 	host.usageUpdate = undefined;
+	host.toolStatus = undefined;
+	host.toolTitles = undefined;
 	host.epoch = undefined;
 	// An ephemeral host has no map entry to clean it up.
 	host.child.exited.catch(() => {});
@@ -269,6 +287,7 @@ async function resetHost(agent, key, cwd) {
 
 /** Bring a fresh ACP session up to omp's compacted context without streaming the restore turn. */
 async function seedHost(host, context, beforeIndex, signal) {
+	pauseIdle(host);
 	const limit = beforeIndex >= 0 ? beforeIndex : context.messages.length;
 	const transcript = serializeContext(context.messages.slice(0, limit));
 	if (!transcript) return;
@@ -285,13 +304,22 @@ async function seedHost(host, context, beforeIndex, signal) {
 	host.usageUpdate = undefined;
 	host.sink = () => {};
 	try {
-		const result = await host.connection.prompt({ sessionId: host.sessionId, prompt: [{ type: "text", text }] });
+		const result = await withTimeout(
+			host.connection.prompt({ sessionId: host.sessionId, prompt: [{ type: "text", text }] }),
+			promptMs(),
+			"ACP context restore",
+		);
 		if (result?.stopReason === "cancelled") throw new Error("ACP context restore cancelled");
 	} finally {
 		signal?.removeEventListener("abort", onAbort);
 		host.usageUpdate = undefined;
 		host.sink = undefined;
 	}
+}
+
+function promptMs() {
+	const value = Number(envValue("ACP_PROMPT_MS"));
+	return Number.isFinite(value) && value > 0 ? value : DEFAULT_PROMPT_MS;
 }
 
 async function configure(host, modelId, effort) {
@@ -315,6 +343,12 @@ function touch(host) {
 		for (const [key, value] of hosts) if (value === host) hosts.delete(key);
 	}, IDLE_STOP_MS);
 	host.timer.unref?.();
+}
+
+/** An active prompt owns the connection; the idle close must not fire first. */
+function pauseIdle(host) {
+	clearTimeout(host.timer);
+	host.timer = undefined;
 }
 
 function writer(model, stream) {
@@ -411,15 +445,20 @@ function register(pi, agent) {
 						// conversation from accumulating summary prompts and replies.
 						const host = await openHost(agent, cwd);
 						try {
+							pauseIdle(host);
 							await configure(host, model.id, options.reasoning);
 							host.sink = notification => deliver(host, out, notification);
 							host.usageUpdate = undefined;
 							const system = (context.systemPrompt ?? []).join("\n\n").trim();
 							const text = lastUserMessage(messages).text;
-							const result = await host.connection.prompt({
-								sessionId: host.sessionId,
-								prompt: [{ type: "text", text: system ? `${system}\n\n${text}` : text }],
-							});
+							const result = await withTimeout(
+								host.connection.prompt({
+									sessionId: host.sessionId,
+									prompt: [{ type: "text", text: system ? `${system}\n\n${text}` : text }],
+								}),
+								promptMs(),
+								`${agent.name ?? agent.provider} summary`,
+							);
 							if (result?.stopReason === "cancelled") {
 								out.fail("cancelled");
 								return;
@@ -432,6 +471,7 @@ function register(pi, agent) {
 					}
 
 					let host = await ensureHost(agent, key, cwd);
+					pauseIdle(host);
 					await configure(host, model.id, options.reasoning);
 					const rewriteAt = latestRewriteAt(messages);
 					if (rewriteAt !== undefined && host.epoch !== rewriteAt) {
@@ -449,20 +489,33 @@ function register(pi, agent) {
 					}
 					host.sink = notification => deliver(host, out, notification);
 					host.usageUpdate = undefined;
-					touch(host);
+					host.toolStatus = new Map();
+					host.toolTitles = new Map();
 					const onAbort = () => {
 						host.connection.cancel({ sessionId: host.sessionId }).catch(() => {});
 						out.fail("cancelled");
 					};
 					options.signal?.addEventListener("abort", onAbort, { once: true });
 					const text = lastUserMessage(messages).text;
-					const result = await Promise.race([
-						host.connection.prompt({ sessionId: host.sessionId, prompt: [{ type: "text", text }] }),
-						host.child.exited.then(code => {
-							throw new Error(`${agent.name ?? agent.provider} ACP adapter exited (${code})`);
-						}),
-					]);
-					options.signal?.removeEventListener("abort", onAbort);
+					let result;
+					try {
+						result = await withTimeout(
+							Promise.race([
+								host.connection.prompt({ sessionId: host.sessionId, prompt: [{ type: "text", text }] }),
+								host.child.exited.then(code => {
+									throw new Error(`${agent.name ?? agent.provider} ACP adapter exited (${code})`);
+								}),
+							]),
+							promptMs(),
+							`${agent.name ?? agent.provider} prompt`,
+						);
+					} catch (error) {
+						host.connection.cancel({ sessionId: host.sessionId }).catch(() => {});
+						dropHost(key, host);
+						throw error;
+					} finally {
+						options.signal?.removeEventListener("abort", onAbort);
+					}
 					host.sink = undefined;
 					touch(host);
 					if (result?.stopReason === "cancelled") {
