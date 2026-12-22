@@ -302,9 +302,12 @@ function deliver(host, out, notification) {
 		out.text(update.content.text);
 	} else if (update.sessionUpdate === "agent_message_chunk" && update.content?.type === "image") {
 		const image = imageBlock(update.content);
+		host.activity?.();
 		if (image) {
-			host.activity?.();
 			out.image(image);
+		} else {
+			const uri = typeof update.content.uri === "string" ? update.content.uri.trim() : "";
+			out.text(`\n[ACP image not embedded${uri ? `: ${uri.slice(0, 300)}` : ""}]\n`);
 		}
 	} else if ((update.sessionUpdate === "agent_thought_chunk" || update.sessionUpdate === "agent_thought") && typeof update.content?.text === "string") {
 		host.activity?.();

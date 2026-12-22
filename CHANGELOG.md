@@ -14,7 +14,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **ACP image chunks reach omp.** Convert ACP `agent_message_chunk` images to
   omp `ImageContent` and emit them as `image_end` events, preserving the base64
-  payload and MIME type.
+  payload and MIME type. URL-only images, which carry no base64 payload, emit a
+  visible `[ACP image not embedded: …]` note instead of disappearing.
 
 ## [1.17.3] - 2026-12-22
 

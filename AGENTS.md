@@ -409,7 +409,9 @@ the seed emit `Compacting context`/`Restoring context` heartbeats with elapsed
 time; the reset is quiet by nature, but it no longer looks like a dead process.
 ACP `agent_message_chunk` images are converted to omp `ImageContent`
 (`{type:"image", data, mimeType}`) and emitted as `image_end`; text-only chunks
-would silently drop them.
+would silently drop them. ACP images that carry only a URL (`data` and
+`mimeType` empty) are not fetched; they emit a visible
+`[ACP image not embedded: <uri>]` note so the omission is not silent.
 
 ### Model Configuration
 
