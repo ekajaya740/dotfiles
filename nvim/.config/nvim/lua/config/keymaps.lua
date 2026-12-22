@@ -10,6 +10,11 @@ local keymap = vim.keymap -- for conciseness
 -- clear search highlights
 keymap.set("n", "<leader>nh", ":nohl<CR>")
 
+-- format buffer through LazyVim's formatter chain (conform, then LSP)
+keymap.set("n", "<leader>fm", function()
+	LazyVim.format({ force = true })
+end, { desc = "Format buffer" })
+
 -- delete single character without copying into register
 keymap.set("n", "x", '"_x')
 
@@ -111,9 +116,6 @@ vim.api.nvim_create_autocmd("LspAttach", {
 		keymap.set("n", "<leader>ca", vim.lsp.buf.code_action, opts)
 		keymap.set("n", "[g", vim.diagnostic.goto_prev, opts)
 		keymap.set("n", "]g", vim.diagnostic.goto_next, opts)
-		keymap.set("n", "<leader>fm", function()
-			vim.lsp.buf.format({ async = true })
-		end, opts)
 	end,
 })
 

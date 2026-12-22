@@ -192,20 +192,15 @@ return {
 		config = function(_, opts)
 			local lspconfig = require("lspconfig")
 			local capabilities = vim.lsp.protocol.make_client_capabilities()
-			local function is_autoformat_enabled(bufnr)
-				if vim.bo[bufnr].filetype == "html" then
-					return false
-				end
-
-				local global_autoformat = vim.g.autoformat
-				local buffer_autoformat = vim.b[bufnr].autoformat
-				local global_enabled = global_autoformat == nil or global_autoformat
-				local buffer_enabled = buffer_autoformat == nil or buffer_autoformat
-
-				return global_enabled and buffer_enabled
-			end
-
 			capabilities = vim.tbl_deep_extend("force", capabilities, require("blink.cmp").get_lsp_capabilities())
+
+			-- This spec replaces LazyVim's nvim-lspconfig config, so register the
+			-- LSP formatter that LazyVim normally adds; conform stays primary.
+			if not vim.tbl_contains(vim.tbl_map(function(f)
+				return f.name
+			end, LazyVim.format.formatters), "LSP") then
+				LazyVim.format.register(LazyVim.lsp.formatter())
+			end
 
 			for server, server_opts in pairs(opts.servers) do
 				if server ~= "*" and type(server_opts) == "table" and server_opts.enabled ~= false then
@@ -221,6 +216,48 @@ return {
 			-- lsp/oxlint.lua runs `oxlint --lsp` -- the binary Mason installs.
 			vim.lsp.config("oxlint", { capabilities = capabilities })
 			vim.lsp.enable("oxlint")
+
+			-- Formatting-only / community servers LazyVim and Mason do not cover.
+			if vim.fn.executable("bend2-lsp") == 1 then
+				vim.lsp.config("bend2_lsp", {
+					cmd = { "bend2-lsp", "--stdio" },
+					filetypes = { "bend" },
+					root_dir = function(bufnr, on_dir)
+						on_dir(vim.fs.root(bufnr, { ".git" }) or vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr)))
+					end,
+				})
+				vim.lsp.enable("bend2_lsp")
+			end
+
+			-- lean-fmt is normally a Lake dependency, not a global binary:
+			-- <root>/.lake/build/bin/lean-fmt. Fall back to a `make install`
+			-- binary, and only attach when one of the two exists.
+			local function lean_fmt_bin(root)
+				local local_bin = root .. "/.lake/build/bin/lean-fmt"
+				if vim.fn.executable(local_bin) == 1 then
+					return local_bin
+				end
+				if vim.fn.executable("lean-fmt") == 1 then
+					return "lean-fmt"
+				end
+			end
+
+			vim.lsp.config("lean_fmt", {
+				cmd = function(dispatchers, config)
+					local root = config.root_dir or vim.fn.getcwd()
+					return vim.lsp.rpc.start({ lean_fmt_bin(root), "lsp", "--root", root }, dispatchers, { cwd = root })
+				end,
+				filetypes = { "lean" },
+				init_options = { debounceMs = 150 },
+				root_dir = function(bufnr, on_dir)
+					local root = vim.fs.root(bufnr, { "lean-toolchain", "lakefile.lean", "lakefile.toml", "lake-manifest.json" })
+					root = root or vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr))
+					if root and lean_fmt_bin(root) then
+						on_dir(root)
+					end
+				end,
+			})
+			vim.lsp.enable("lean_fmt")
 
 			-- diagnostic display: virtual_text, signs, severity_sort, underline
 			vim.diagnostic.config({
@@ -264,27 +301,9 @@ return {
 							end
 						end
 					end
-					vim.lsp.buf.format({ async = false })
 				end,
 			})
 
-			vim.api.nvim_create_autocmd("BufWritePre", {
-				group = vim.api.nvim_create_augroup("LspFormatting", {}),
-				callback = function(args)
-					if vim.bo[args.buf].filetype == "go" then
-						return
-					end
-					if not is_autoformat_enabled(args.buf) then
-						return
-					end
-
-					if vim.b[args.buf].editorconfig then
-						return
-					end
-
-					vim.lsp.buf.format({ bufnr = args.buf, timeout_ms = 2000 })
-				end,
-			})
 		end,
 	},
 }

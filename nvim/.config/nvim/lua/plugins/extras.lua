@@ -21,7 +21,6 @@ return {
 	{ "JoosepAlviste/nvim-ts-context-commentstring" },
 	{ "windwp/nvim-autopairs", config = function() require("config.plugins.autopairs") end },
 	{ "windwp/nvim-ts-autotag", dependencies = { "nvim-treesitter/nvim-treesitter" } },
-	{ "nvim-treesitter/nvim-treesitter", build = ":TSUpdate", config = function() require("config.plugins.treesitter") end },
 	{
 		"laytan/tailwind-sorter.nvim",
 		dependencies = { "nvim-treesitter/nvim-treesitter", "nvim-lua/plenary.nvim" },
