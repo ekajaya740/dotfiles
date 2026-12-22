@@ -27,6 +27,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   title generator forks the session model, so a Claude session tried
   `claude-code/haiku`, usually returned an invalid title, and fell through to
   DeepSeek. `title.generator: tiny` keeps titles on the DeepSeek tiny role.
+- **ACP sessions start in bypass mode.** After `session/new`, the bridge sends
+  `session/set_mode` with `bypassPermissions`, so Claude's `auto` classifier
+  cannot deny a destructive tool before the adapter asks the bridge. Adapters
+  without session modes keep their default.
 
 ## [1.16.0] - 2026-12-22
 

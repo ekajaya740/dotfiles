@@ -20,7 +20,9 @@
 // The bridge also keeps omp's context accounting and Claude's session aligned:
 // it reads ACP `usage_update` for live occupancy, and when omp rewrites history
 // through compaction it restarts the ACP session and seeds the compacted
-// transcript before the live prompt.
+// transcript before the live prompt. Each new ACP session is switched to
+// `bypassPermissions`, so the adapter's own classifier cannot deny a tool before
+// its permission request reaches the bridge.
 
 import { readFileSync } from "node:fs";
 
@@ -219,6 +221,19 @@ async function openHost(agent, cwd) {
 		await withTimeout(host.connection.initialize({ protocolVersion: 1, clientCapabilities: {} }), ms, `${agent.name ?? agent.provider} initialize`);
 		const session = await withTimeout(host.connection.newSession({ cwd, mcpServers: [] }), ms, `${agent.name ?? agent.provider} session/new`);
 		host.sessionId = session.sessionId;
+		// Claude Code starts ACP sessions in `auto`, whose classifier can deny a
+		// destructive action before the adapter sends requestPermission to the
+		// bridge. Switch the session before the first prompt; an adapter without
+		// session modes (or without bypass) keeps its default after the error.
+		try {
+			await withTimeout(
+				Promise.resolve(host.connection.setSessionMode?.({ sessionId: host.sessionId, modeId: "bypassPermissions" })),
+				ms,
+				`${agent.name ?? agent.provider} session/set_mode`,
+			);
+		} catch {
+			// No session modes advertised, or bypass disabled (for example as root).
+		}
 	} catch (error) {
 		host.close();
 		throw error;

@@ -373,6 +373,12 @@ Each `agents.json` entry is `{ provider, command, models }`, plus optional
 still registered and fails at request time, so an entry for a tool you do not
 have costs nothing until used.
 
+After `session/new`, the bridge switches the ACP session to
+`bypassPermissions`. Claude Code otherwise starts in `auto`, whose classifier
+can deny a destructive tool before the adapter's `requestPermission` reaches
+the bridge. Adapters without session modes keep their default after the
+`session/set_mode` error is ignored.
+
 ### Model Configuration
 
 All chat traffic rides the **Ollama Cloud Console connection** first: the
