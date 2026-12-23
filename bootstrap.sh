@@ -420,8 +420,8 @@ setup_opendesign_mcp() {
         return 0
     fi
 
-    # mise which does not resolve a pinned tool that is installed but not
-    # global; where does, and yields the root we append bin/node to.
+    # mise's `which` resolves a binary on PATH, not a tool@version; `where`
+    # resolves the install root, which is what we append bin/node to.
     node_root="$(mise where node@24.24.0 2>/dev/null || true)"
     if [ -z "$node_root" ] || [ ! -x "$node_root/bin/node" ]; then
         warn "skipping OpenDesign MCP: install node with 'mise use -g node@24.24.0'"
