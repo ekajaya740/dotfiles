@@ -19,7 +19,6 @@ This document provides guidelines for AI agents and automation tools working wit
 ├── pi/.pi/agent/               → ~/.pi/agent (mcp.json, models.json, extensions/rtk.ts; --no-folding)
 ├── omarchy/.config/hypr/       → ~/.config/hypr (Hyprland/Omarchy; Arch-only, stow manually)
 ├── claude/.claude/             → ~/.claude (deployed by claude/install.sh, NOT stowed)
-├── dsh/                        → DeepSeek Harness config + desktop install.sh (NOT stowed)
 ├── LOCAL-CONFIG.md             → tracked note: what lives outside the repo, and how to promote it
 ├── local-config.example.md     → template for the per-host pointer (local-config.local, gitignored)
 ├── hypr-lua/omarchy4/          → no config; Omarchy 4 Lua port (not stowed)
@@ -40,7 +39,7 @@ different sync rules and different failure modes.
 |----------|----------|------------|-----------|
 | **Agent harness** (stowed) | `omp`, `pi` | Config for an AI coding/chat harness | Stow the *config only*. The harness's own state (sessions, DBs, plugins, caches) stays machine-local — see each section below. |
 | **Other** (stowed) | `nvim`, `tmux`, `zsh`, `vim`, `omarchy` | Editor, multiplexer, shell, WM | Straight stow; these own their whole config dir. |
-| **Deployed / not stowed** | `claude`, `hypr-lua`, `dsh` | Installer scripts, unshipped ports | Never stowed. Run the package's own script (`claude/install.sh`, `dsh/install.sh`). |
+| **Deployed / not stowed** | `claude`, `hypr-lua` | Installer scripts, unshipped ports | Never stowed. Run the package's own script (`claude/install.sh`). |
 
 `omarchy` is stowed by hand on Arch/Omarchy hosts only — it is deliberately
 absent from `ALL_PACKAGES` in `scripts/packages.sh`, because `~/.config/hypr` is
@@ -552,20 +551,14 @@ Configured in `omp/.omp/agent/mcp.json` (omp) and `claude/.claude/mcp.json.templ
 | context7 | omp, claude | `npx -y @upstash/context7-mcp` | Library documentation lookup |
 | firecrawl | omp, claude (both `enabled: false`) | `https://mcp.firecrawl.dev/v2/mcp` | Web scraping; off because it needs an account key |
 | lightpanda | **none** — installed by `bootstrap.sh`, registered in no tracked config | `lightpanda mcp` (installed to `~/.local/bin`) | Native headless browser MCP — markdown, semantic tree, structured data, JS eval |
-| genoffice | omp, claude | `/Applications/GenOffice.app/Contents/Resources/cli/genoffice mcp` | GenOffice documents — 32 tools to read/write docx, xlsx, pptx and pdf, render pages, merge templates |
 
 **codebase-memory-mcp** is a high-performance code intelligence MCP server. It indexes codebases into a persistent knowledge graph for fast structural queries. It is a plain npm package, so `bootstrap.sh` installs it with `mise use -g npm:codebase-memory-mcp@latest` and every harness calls it by bare name off PATH — no absolute path, no `npx -y` wrapper. Hard-coding a path (the old `~/.local/bin/...` / `/Users/...` forms) was the bug: the binary lives wherever mise's node install puts it, so a pinned path silently became a spawn failure.
 
 **Enabled by default, opt-in per machine.** `codebase-memory-mcp` and
 `context7` are `enabled: true` because `bootstrap.sh` (or `npx`) guarantees the
-command exists. `genoffice` is off everywhere — `enabled: false` in omp and the
-Claude template — because the tracked command is a macOS app-bundle path. On any host
-where `genoffice install-cli` ran, change the command to the `genoffice` on
-`PATH` and flip it on; the tracked files keep the bundle path so no host's
-install location leaks into a public repo. `pencil` is **not** configured
-anywhere: it is a macOS-only app-bundle binary (`/Applications/Pen.app/...`), so
-every non-macOS host paid a failed spawn per launch for a tool it could never
-run.
+command exists. `pencil` is **not** configured anywhere: it is a macOS-only
+app-bundle binary (`/Applications/Pen.app/...`), so every non-macOS host paid a
+failed spawn per launch for a tool it could never run.
 
 **GSC is project-scoped, one server per Google account.** The Search Console
 servers for the two portfolios live in each repo's `.mcp.json`, not in this
@@ -601,16 +594,6 @@ The default omp agent reads the orchestrator instructions and delegates:
 
 To add an agent to the routing table, enable it via `task.disabledAgents` in
 `config.yml` (omit or remove the agent from that list) and add a row above.
-
-## GenOffice
-
-[GenOffice](https://genoffice.ai) is a macOS desktop document suite whose
-bundled CLI exposes a 32-tool MCP server (docx, xlsx, pptx, pdf). It is
-registered but **disabled by default** here, because the binary lives inside a
-macOS app bundle that most hosts do not have — see the MCP Servers table in the
-OMP section. Install steps, the `ai-settings.json` provider recipe (including
-the `provider: "custom"` trap) and the empty-model-dropdown diagnosis are in
-[docs/genoffice.md](./docs/genoffice.md).
 
 ## SSH to this host
 
@@ -768,76 +751,6 @@ machine-local: `npm:omp-throughput`, listed under `packages` in
 `auth.json`, `sessions/` and `npm/`, so a plain `stow pi` on a host without an
 existing `~/.pi/agent` folds the directory into one symlink and Pi writes that
 state into this repo. `pi` is in `STOW_NO_FOLDING`.
-
-## DeepSeek Harness (dsh)
-
-DeepSeek's agent, `dsh`. The package is tracked here but **not stowed**: dsh
-rewrites `~/.dsh/profiles/<name>/cordis.patch.yml` with an atomic rename, which
-replaces a symlink instead of writing through it, so `dsh/install.sh` copies the
-config and optionally installs the desktop app.
-
-This machine is **web-only**: `bootstrap.sh` calls `dsh/install.sh --web-only`,
-so the Tauri app is not installed and only the web profile is deployed. The
-desktop install remains available with `./dsh/install.sh` or
-`./dsh/install.sh --update`.
-
-DeepSeek ships a desktop app for macOS (Apple Silicon) and Windows only, so the
-desktop app is per platform:
-
-- **Linux**: the community Tauri build
-  (`dsh-tauri/deepseek-harness-desktop`), pinned AppImage `0.35.3`,
-  sha256-verified by the script. It lands in
-  `~/.local/opt/deepseek-harness-desktop/`; the script writes the launcher
-  `~/.local/bin/deepseek-harness-desktop` (sources `~/.config/dsh/env`) and the
-  desktop entry. Third-party code with agent access.
-- **macOS**: the official `.dmg` from
-  <https://www.deepseek.com/en/download/>, copied into `/Applications`. No Intel
-  or Linux desktop build exists.
-
-Tracked config, copied by the script:
-
-- `dsh/.dsh/profiles/desktop/cordis.patch.yml` → `~/.dsh/profiles/desktop/`
-  (the desktop apps boot the `desktop` profile)
-- `dsh/.dsh/profiles/web/cordis.patch.yml` → `~/.dsh/profiles/web/` (`dsh web`)
-- `dsh/.config/dsh/env.example` → `~/.config/dsh/env.example` (the live
-  `~/.config/dsh/env` is machine-local, mode 600, never tracked)
-
-Both profiles use the same connection every harness here uses:
-Console/Ollama Cloud through `llm-pi-ai`, `deepseek-v4.1-flash` (displayed as
-`DeepSeek V4.1 Flash 1214`) at `max` reasoning, keyed by `OPENCODE_API_KEY`.
-The live env file supplies that key to desktop launches on Linux; the zsh pass
-loader supplies it in a terminal.
-
-```sh
-./dsh/install.sh --check     # what would change
-./dsh/install.sh --web-only  # web config + daemon only; no desktop app
-./dsh/install.sh             # install app if missing, deploy config if absent
-./dsh/install.sh --update    # re-download app, replace config (backs up first)
-```
-
-If the optional Linux app is installed, keep XWayland enabled (`force_xwayland`)
-and its CLI PATH integration off (`cli_link_enabled`): XWayland is the app's
-documented Linux rendering remedy (the onboarding page overlapped without it),
-and its PATH blocks would dirty the stowed `~/.zshrc`. See `dsh/README.md`.
-
-The package also tracks a browser daemon: `dsh/systemd/dsh-web.service` runs
-the mise-pinned CLI (`npm:@deepseek-ai/dsh@0.3.0-rc.4`, installed by
-`setup_mise`) on 3080 with profile `web`; `install.sh` deploys it but does not
-enable it, and `dsh/bin/dsh-web-url` prints the per-boot token URL (needed once
-per browser until the 30-day cookie expires). The daemon serves the same web UI
-the optional desktop app embeds; the app keeps its own core and falls back to a
-higher port when the daemon owns 3080. Both use `~/.dsh`, so run one at a time.
-
-A companion timer, `dsh/systemd/ai-session-archive.{service,timer}`, snapshots
-local assistant sessions daily at 16:00 into `~/.local/share/ai-session-archive/`
-via `dsh/bin/ai-session-archive`. Each run keeps only conversations started that
-day, appends unseen ones to the day's archive, and rebuilds the combined corpus
-from the per-source files; the newest 30 days are kept. It writes one portable
-transcript note per harness to Notion (AI Distill) through
-`dsh/bin/ai-session-notion.py`; each note carries one harness's conversations in
-full as code blocks and never the local corpus path. The first batch is the
-`Initial notes — YYYY-MM-DD` index; later batches are new notes, never updates.
-`install.sh` deploys it but does not enable it.
 
 ## Neovim Plugin Notes
 

@@ -19,8 +19,6 @@ file to read, nothing to create.
 |---|---|---|
 | Harness credentials | `~/.omp/agent/agent.db`, `~/.claude/.credentials.json`, `~/.pi/agent/auth.json` | Secrets; apps rewrite them |
 | Harness state | `~/.omp/agent/{sessions,memories,logs}/`, `~/.pi/agent/{sessions,npm}/` | Machine-local, large, churns |
-| dsh provider keys | `~/.config/dsh/env` (mode 600; sourced by the Linux desktop launcher) | Secrets; never tracked |
-| dsh state | `~/.dsh/{profiles,sessions,storages}`, `~/.dsh/.credentials.yaml` | Machine-local, churns; the desktop app owns its runtime |
 | Shell secrets | `~/.zshenv.local` (e.g. `OPENCODE_API_KEY`, `DEEPSEEK_API_KEY`); `pass` and the macOS login Keychain are read by the zsh loaders | Credentials; gitignored |
 | GSC MCP credentials | `~/.config/mcp-gsc/{profill,work-of-ekajaya}/` (`client_secrets.json`, `token.json`) | OAuth client secrets and refresh tokens; mode 600, machine-local |
 | OpenCode Go | hosted BYOK endpoint; settings live in the OpenCode console, not here | External service, not part of these dotfiles |

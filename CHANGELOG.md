@@ -8,6 +8,22 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.18.0] - 2026-12-23
+
+### Removed
+
+- **DeepSeek Harness (dsh).** `dsh/`, its bootstrap mise pin and installer hook,
+  web/archive systemd units, tracked profile seeds, and documentation are gone.
+  The machine install is removed too: no `dsh` command, mise version, service,
+  token URL, `~/.dsh`, `~/.config/dsh*`, or launcher remains.
+- **GenOffice from every coding agent.** The omp and Claude MCP entries,
+  Claude template, GenOffice manual, README setup, and remaining documentation
+  references are removed. The live Claude user-scope MCP entry is removed; omp
+  picks the changed tracked `mcp.json` up on restart.
+- **dsh session archive tooling.** `ai-session-archive.{service,timer}` and its
+  installed scripts are gone. Previously archived snapshots under
+  `~/.local/share/ai-session-archive/` are left untouched.
+
 ## [1.17.9] - 2026-12-22
 
 ### Fixed

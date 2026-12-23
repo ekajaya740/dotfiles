@@ -7,7 +7,7 @@
 # only.
 #
 # Not stow packages: omarchy is stowed by hand on Arch/Omarchy hosts, because
-# ~/.config/hypr is meaningless on macOS. claude/hypr-lua/dsh are deployed by
+# ~/.config/hypr is meaningless on macOS. claude/hypr-lua are deployed by
 # their own scripts, never stowed.
 # ─────────────────────────────────────────────────────────────
 
