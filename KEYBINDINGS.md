@@ -208,13 +208,13 @@ Leader: `Space`
 | `Space /` | Normal | Live grep (search string) |
 | `Space f b` | Normal | List open buffers |
 
-### LSP (ALE)
+### LSP
 
 | Key | Mode | Action |
 |-----|------|--------|
 | `g d` | Normal | Go to definition |
 | `K` | Normal | Show hover documentation |
-| `Space f m` | Normal | Format code (ALEFix) |
+| `Space f m` | Normal | Format buffer (tlafmt for TLA+, LSP otherwise) |
 | `[ g` | Normal | Go to previous diagnostic |
 | `] g` | Normal | Go to next diagnostic |
 
