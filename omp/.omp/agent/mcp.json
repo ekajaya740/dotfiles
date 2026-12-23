@@ -11,6 +11,11 @@
       "args": [],
       "enabled": true
     },
+    "open-design": {
+      "command": "opendesign-mcp",
+      "args": [],
+      "enabled": false
+    },
     "firecrawl": {
       "type": "http",
       "url": "https://mcp.firecrawl.dev/v2/mcp",

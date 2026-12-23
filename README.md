@@ -73,6 +73,7 @@ subset never unlinks the packages you left out.
 - `scripts/packages.sh` -> the single source of truth for package lists, groups, and the `--no-folding` rule; sourced by both installers and the validator
 - `scripts/validate.sh` -> the check suite (ShellCheck, JSON, YAML, `stow --simulate`, changelog); run it locally with `make validate`
 - `scripts/release_dotfiles.py` -> tags the version at the top of `CHANGELOG.md`
+- `scripts/templates/` -> installer sources for the OpenDesign MCP wrappers and the `opendesign-headless` user unit; `bootstrap.sh` fills in the host's checkout and Node 24 paths, and leaves the MCP server disabled in `mcp.json`
 - `CHANGELOG.md` -> drives releases; the newest `## [x.y.z]` section is what ships
 - `.github/workflows/validate.yml` -> runs `scripts/validate.sh` on every push and PR
 - `.github/workflows/release.yml` -> on a `CHANGELOG.md` bump to `main`, tags `vX.Y.Z` and publishes the release

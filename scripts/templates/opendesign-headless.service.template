@@ -1,0 +1,15 @@
+[Unit]
+Description=OpenDesign headless daemon for MCP
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=@OPENDESIGN_HOME@
+ExecStart=%h/.local/bin/od-open-design --no-open --port 7456
+Restart=on-failure
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target

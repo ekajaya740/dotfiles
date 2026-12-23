@@ -406,6 +406,49 @@ setup_mise() {
     fi
 }
 
+# ── OpenDesign MCP (disabled by default) ─────────────────────
+# mcp.json ships the open-design server with "enabled": false. Turning it on is
+# a per-host act, so bootstrap only makes the command resolvable: it generates
+# the wrappers and the user unit from tracked templates when this host has the
+# OpenDesign checkout and its Node 24 toolchain. Nothing is enabled or started.
+setup_opendesign_mcp() {
+    local project="${OPENDESIGN_HOME:-$HOME/Documents/01-Projects/open-design}"
+    local node_root
+
+    if [ ! -f "$project/apps/daemon/dist/cli.js" ]; then
+        info "skipping OpenDesign MCP: no checkout at $project"
+        return 0
+    fi
+
+    # mise which does not resolve a pinned tool that is installed but not
+    # global; where does, and yields the root we append bin/node to.
+    node_root="$(mise where node@24.24.0 2>/dev/null || true)"
+    if [ -z "$node_root" ] || [ ! -x "$node_root/bin/node" ]; then
+        warn "skipping OpenDesign MCP: install node with 'mise use -g node@24.24.0'"
+        return 0
+    fi
+
+    install -d "$HOME/.local/bin"
+    sed -e "s|@OPENDESIGN_NODE@|$node_root/bin/node|g" \
+        -e "s|@OPENDESIGN_HOME@|$project|g" \
+        "$DOTFILES_REPO/scripts/templates/od-open-design.template" \
+        > "$HOME/.local/bin/od-open-design"
+    cp "$DOTFILES_REPO/scripts/templates/opendesign-mcp.template" \
+        "$HOME/.local/bin/opendesign-mcp"
+    chmod 755 "$HOME/.local/bin/od-open-design" "$HOME/.local/bin/opendesign-mcp"
+    ok "installed OpenDesign MCP wrappers (server stays disabled in mcp.json)"
+
+    if has_cmd systemctl; then
+        install -d "$HOME/.config/systemd/user"
+        sed -e "s|@OPENDESIGN_HOME@|$project|g" \
+            "$DOTFILES_REPO/scripts/templates/opendesign-headless.service.template" \
+            > "$HOME/.config/systemd/user/opendesign-headless.service"
+        systemctl --user daemon-reload >/dev/null 2>&1 \
+            || warn "could not reload the user systemd manager"
+        ok "installed opendesign-headless.service (not enabled)"
+    fi
+}
+
 # ── Arduino-Nvim dependencies ────────────────────────────────
 # Optional editor support: keep failures non-fatal so a laptop without the
 # Arduino toolchain still completes bootstrap. README documents the core install.
@@ -601,6 +644,9 @@ main() {
     else
         # 4. mise (node, yarn, make, neovim, vim, pi)
         setup_mise
+
+        # 4a. OpenDesign MCP wrappers and unit (server off in mcp.json)
+        setup_opendesign_mcp
 
         # 4b. Optional editor toolchain for .ino files
         if ! $SKIP_DEPS; then
