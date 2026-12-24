@@ -465,9 +465,9 @@ as `<provider>/<model-id>`; ids are flat on the wire.
 | vision | `console-ollama-cloud/deepseek-v4.1-flash` | Image-capable fallback |
 | judge | `openrouter/liquid/d1.3-ultra` | Typed decisions (eval judge, TTSR, find) |
 
-**DeepSeek runs at max reasoning by default.** `defaultThinkingLevel: max` in
+**DeepSeek runs at high reasoning by default.** `defaultThinkingLevel: high` in
 `omp/.omp/agent/config.yml`; every chat role in the table is a DeepSeek model,
-so every agent turn requests the maximum thinking level the model supports.
+so every agent turn requests the high thinking level.
 `judge` is the exception: d1.3-ultra decides, it does not chat. It is a
 Decisions-API model on OpenRouter (`/api/alpha/decisions`), which omp reaches
 through the built-in `openrouter` provider and its `openrouter-decisions` wire;
