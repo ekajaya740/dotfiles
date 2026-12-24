@@ -97,8 +97,11 @@ It runs, fail-closed:
 3. **YAML** parse of every tracked `*.yml` / `*.yaml` (workflows excluded).
 4. **Harness invariants** — the settings that make the cheap path cheap, asserted
    by value rather than by shape: omp's seven `skills.enable*` flags all
-   `false`, every `modelRoles` entry on `console-ollama-cloud/deepseek-v4.1-flash`,
-   `compaction.thresholdTokens = 400000`, `title.generator = tiny`, every
+   `false`, every chat `modelRoles` entry on
+   `console-ollama-cloud/deepseek-v4.1-flash` with an optional
+   `:auto`/`:off`/`:low`/`:high`/`:max` thinking suffix, `judge` on
+   `openrouter/liquid/d1.3-ultra`, `compaction.thresholdTokens = 400000`,
+   `title.generator = tiny`, every
    provider in `models.yml` carrying a positive `contextWindow` and a complete
    four-key `cost` block (`input`/`output`/`cacheRead`/`cacheWrite`). The
    compaction pin is a fixed trigger, so the budget stays 400k whichever model
@@ -452,25 +455,36 @@ Both use `OPENCODE_API_KEY`; Console holds the Ollama credential and injects it
 per request. Models are declared in `omp/.omp/agent/models.yml` and referenced
 as `<provider>/<model-id>`; ids are flat on the wire.
 
-| Role | Model | Purpose |
-|------|-------|---------|
-| default | `console-ollama-cloud/deepseek-v4.1-flash` | Primary agent |
-| smol | `console-ollama-cloud/deepseek-v4.1-flash` | Quick/light tasks |
-| tiny | `console-ollama-cloud/deepseek-v4.1-flash` | Smallest/cheapest jobs |
-| plan | `console-ollama-cloud/deepseek-v4.1-flash` | Planning & architecture |
-| commit | `console-ollama-cloud/deepseek-v4.1-flash` | Commit generation |
-| slow | `console-ollama-cloud/deepseek-v4.1-flash` | Deep reasoning |
-| task | `console-ollama-cloud/deepseek-v4.1-flash` | Subagent dispatch |
-| advisor | `console-ollama-cloud/deepseek-v4.1-flash` | Advice / review |
-| vision | `console-ollama-cloud/deepseek-v4.1-flash` | Image-capable fallback |
-| judge | `openrouter/liquid/d1.3-ultra` | Typed decisions (eval judge, TTSR, find) |
+| Role | Model | Reasoning | Purpose |
+|------|-------|-----------|---------|
+| default | `console-ollama-cloud/deepseek-v4.1-flash` | `auto` | Primary agent |
+| smol | `console-ollama-cloud/deepseek-v4.1-flash` | `low` | Quick/light tasks |
+| tiny | `console-ollama-cloud/deepseek-v4.1-flash` | `off` | Smallest/cheapest jobs |
+| plan | `console-ollama-cloud/deepseek-v4.1-flash` | `high` | Planning & architecture |
+| commit | `console-ollama-cloud/deepseek-v4.1-flash` | `low` | Commit generation |
+| slow | `console-ollama-cloud/deepseek-v4.1-flash` | `max` | Deep reasoning |
+| task | `console-ollama-cloud/deepseek-v4.1-flash` | `high` | Subagent dispatch |
+| advisor | `console-ollama-cloud/deepseek-v4.1-flash` | `high` | Advice / review |
+| vision | `console-ollama-cloud/deepseek-v4.1-flash` | `low` | Image-capable fallback |
+| judge | `openrouter/liquid/d1.3-ultra` | — | Typed decisions (eval judge, TTSR, find) |
 
-**DeepSeek runs at high reasoning by default.** `defaultThinkingLevel: high` in
-`omp/.omp/agent/config.yml`; every chat role in the table is a DeepSeek model,
-so every agent turn requests the high thinking level.
-`judge` is the exception: d1.3-ultra decides, it does not chat. It is a
-Decisions-API model on OpenRouter (`/api/alpha/decisions`), which omp reaches
-through the built-in `openrouter` provider and its `openrouter-decisions` wire;
+**Thinking effort is pinned per role.** DeepSeek V4.1 Flash exposes `low`,
+`high`, and `max` efforts (`medium` and `xhigh` fold to `high`); `off`
+suppresses reasoning, and `auto` lets omp pick the effort per prompt. That
+gives the nine chat roles five selectors rather than one unique level each,
+so the table assigns them by purpose. Each role's `modelRoles` selector
+carries its tier as a `:auto`/`:off`/`:low`/`:high`/`:max` suffix; `default`
+and `defaultThinkingLevel` are `auto` in `omp/.omp/agent/config.yml`, so new
+sessions start on auto and unpinned models inherit it; the default `xhigh`
+auto ceiling would keep DeepSeek's auto at `low`/`high`, so
+`providers.autoThinkingMaxEffort: max` lets the classifier reach `max`. The
+bare `opencode/*` retry fallback inherits the failing role's selector, so
+OpenCode Go runs at
+the same effort as the role that failed; the `judge` chain still falls back
+to `opencode/jev-1.14`. `judge` is the exception: d1.3-ultra decides, it does
+not chat. It is a Decisions-API model on OpenRouter
+(`/api/alpha/decisions`), which omp reaches through the built-in `openrouter`
+provider and its `openrouter-decisions` wire;
 `models.yml` declares the provider, and omp loads the model from OpenRouter's
 `?output_modalities=decisions` catalog. The key is `OPENROUTER_API_KEY` — in
 `~/.zshenv.local`, a `pass` entry, or a macOS Keychain item of that name. When

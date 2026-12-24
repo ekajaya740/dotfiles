@@ -1,18 +1,25 @@
 Models:
   - opencode/*
   - openrouter/*
+# Per-role DeepSeek thinking selectors: off | auto | low | high | max
+# (medium/xhigh fold to high). The bare opencode/* retry fallback inherits the
+# failing role's selector.
 modelRoles:
-  default: console-ollama-cloud/deepseek-v4.1-flash
-  smol: console-ollama-cloud/deepseek-v4.1-flash
-  tiny: console-ollama-cloud/deepseek-v4.1-flash
-  plan: console-ollama-cloud/deepseek-v4.1-flash
-  commit: console-ollama-cloud/deepseek-v4.1-flash
-  slow: console-ollama-cloud/deepseek-v4.1-flash
-  task: console-ollama-cloud/deepseek-v4.1-flash
-  advisor: console-ollama-cloud/deepseek-v4.1-flash
-  vision: console-ollama-cloud/deepseek-v4.1-flash
+  default: console-ollama-cloud/deepseek-v4.1-flash:auto
+  smol: console-ollama-cloud/deepseek-v4.1-flash:low
+  tiny: console-ollama-cloud/deepseek-v4.1-flash:off
+  plan: console-ollama-cloud/deepseek-v4.1-flash:high
+  commit: console-ollama-cloud/deepseek-v4.1-flash:low
+  slow: console-ollama-cloud/deepseek-v4.1-flash:max
+  task: console-ollama-cloud/deepseek-v4.1-flash:high
+  advisor: console-ollama-cloud/deepseek-v4.1-flash:high
+  vision: console-ollama-cloud/deepseek-v4.1-flash:low
   judge: openrouter/liquid/d1.3-ultra
-defaultThinkingLevel: high
+defaultThinkingLevel: auto
+providers:
+  # DeepSeek's top effort is max; the default xhigh ceiling would keep auto at
+  # low/high and never let it pick max.
+  autoThinkingMaxEffort: max
 steeringMode: one-at-a-time
 followUpMode: one-at-a-time
 interruptMode: immediate
@@ -44,7 +51,9 @@ retry:
   modelFallback: true
   # Primary is the Ollama Cloud Console connection; when a request exhausts its
   # retries, swap the provider and keep the model id: deepseek-v4.1-flash is
-  # declared by both, so this lands on OpenCode Go.
+  # declared by both, so this lands on OpenCode Go. The bare `opencode/*` entry
+  # inherits the failing role's thinking tier; pin a `:level` there only if the
+  # fallback should override every role's effort.
   fallbackChains:
     "console-ollama-cloud/*":
       - "opencode/*"

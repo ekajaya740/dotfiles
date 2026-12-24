@@ -121,15 +121,21 @@ else:
                             'host, so it is pure prefix cost' % pattern)
     roles = cfg.get('modelRoles') or {}
     # The Go workspace disabled GLM 5.3 Flash and Kimi K3 (403 Model access is
-    # disabled), so every role points at the one model it can call. Assert all
-    # of them by value: a later edit must not quietly reintroduce an
-    # inaccessible model into a slot that fails only at request time.
+    # disabled), so every role points at the one model it can call. Roles may
+    # pin a DeepSeek thinking selector with a suffix; assert the base model
+    # and a supported selector by value so a later edit must not quietly
+    # reintroduce an inaccessible model or a level DeepSeek folds away.
     expected_role_model = 'console-ollama-cloud/deepseek-v4.1-flash'
+    role_thinking_levels = ('auto', 'off', 'low', 'high', 'max')
     for role in ('default', 'smol', 'tiny', 'plan', 'commit', 'slow',
                  'task', 'advisor', 'vision'):
-        if str(roles.get(role, '')) != expected_role_model:
-            problems.append('omp modelRoles.%s must point at %s (got %r)'
-                            % (role, expected_role_model, roles.get(role)))
+        selector = str(roles.get(role, ''))
+        model, _, level = selector.partition(':')
+        if model != expected_role_model or (level and level not in role_thinking_levels):
+            problems.append(
+                'omp modelRoles.%s must point at %s with an optional '
+                ':auto/:off/:low/:high/:max thinking suffix (got %r)'
+                % (role, expected_role_model, roles.get(role)))
     # The judge is a decisions model, not chat: pin it by value too so a role
     # edit cannot silently fall back to the tiny/smol chat model. OpenRouter's
     # decisions wire serves liquid/d1.3-ultra; the chat endpoint cannot.
