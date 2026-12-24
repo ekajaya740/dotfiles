@@ -2,8 +2,9 @@ Models:
   - opencode/*
   - openrouter/*
 # Per-role DeepSeek thinking selectors: off | auto | low | high | max
-# (medium/xhigh fold to high). The bare opencode/* retry fallback inherits the
-# failing role's selector.
+# (medium/xhigh fold to high). A role suffix outranks a bundled agent's own
+# thinking-level. The bare opencode/* retry fallback inherits the failing
+# role's selector.
 modelRoles:
   default: console-ollama-cloud/deepseek-v4.1-flash:auto
   smol: console-ollama-cloud/deepseek-v4.1-flash:low
@@ -11,7 +12,7 @@ modelRoles:
   plan: console-ollama-cloud/deepseek-v4.1-flash:high
   commit: console-ollama-cloud/deepseek-v4.1-flash:low
   slow: console-ollama-cloud/deepseek-v4.1-flash:max
-  task: console-ollama-cloud/deepseek-v4.1-flash:high
+  task: console-ollama-cloud/deepseek-v4.1-flash:auto
   advisor: console-ollama-cloud/deepseek-v4.1-flash:high
   vision: console-ollama-cloud/deepseek-v4.1-flash:low
   judge: openrouter/liquid/d1.3-ultra

@@ -463,28 +463,32 @@ as `<provider>/<model-id>`; ids are flat on the wire.
 | plan | `console-ollama-cloud/deepseek-v4.1-flash` | `high` | Planning & architecture |
 | commit | `console-ollama-cloud/deepseek-v4.1-flash` | `low` | Commit generation |
 | slow | `console-ollama-cloud/deepseek-v4.1-flash` | `max` | Deep reasoning |
-| task | `console-ollama-cloud/deepseek-v4.1-flash` | `high` | Subagent dispatch |
+| task | `console-ollama-cloud/deepseek-v4.1-flash` | `auto` | Subagent dispatch |
 | advisor | `console-ollama-cloud/deepseek-v4.1-flash` | `high` | Advice / review |
 | vision | `console-ollama-cloud/deepseek-v4.1-flash` | `low` | Image-capable fallback |
 | judge | `openrouter/liquid/d1.3-ultra` | — | Typed decisions (eval judge, TTSR, find) |
 
-**Thinking effort is pinned per role.** DeepSeek V4.1 Flash exposes `low`,
+**Thinking effort is set per role.** DeepSeek V4.1 Flash exposes `low`,
 `high`, and `max` efforts (`medium` and `xhigh` fold to `high`); `off`
 suppresses reasoning, and `auto` lets omp pick the effort per prompt. That
 gives the nine chat roles five selectors rather than one unique level each,
 so the table assigns them by purpose. Each role's `modelRoles` selector
-carries its tier as a `:auto`/`:off`/`:low`/`:high`/`:max` suffix; `default`
-and `defaultThinkingLevel` are `auto` in `omp/.omp/agent/config.yml`, so new
-sessions start on auto and unpinned models inherit it; the default `xhigh`
-auto ceiling would keep DeepSeek's auto at `low`/`high`, so
+carries its tier as a `:auto`/`:off`/`:low`/`:high`/`:max` suffix. `default`
+and `task` use `auto`; `defaultThinkingLevel: auto` in
+`omp/.omp/agent/config.yml` makes new sessions start on auto and unpinned
+models inherit it. The bundled `task` worker already defaults to `auto`, and
+the classifier reads the delegated assignment or its `solutionSpace` per
+spawn. A role suffix outranks a bundled agent's own `thinking-level`, so
+`smol`'s `low` applies to `scout`/`sonic`, while `task`'s `auto` agrees with
+the bundled task worker's default. The default `xhigh` auto ceiling would
+keep DeepSeek's auto at `low`/`high`, so
 `providers.autoThinkingMaxEffort: max` lets the classifier reach `max`. The
 bare `opencode/*` retry fallback inherits the failing role's selector, so
-OpenCode Go runs at
-the same effort as the role that failed; the `judge` chain still falls back
-to `opencode/jev-1.14`. `judge` is the exception: d1.3-ultra decides, it does
-not chat. It is a Decisions-API model on OpenRouter
-(`/api/alpha/decisions`), which omp reaches through the built-in `openrouter`
-provider and its `openrouter-decisions` wire;
+OpenCode Go runs at the same effort as the role that failed; the `judge`
+chain still falls back to `opencode/jev-1.14`. `judge` is the
+exception: d1.3-ultra decides, it does not chat. It is a Decisions-API model
+on OpenRouter (`/api/alpha/decisions`), which omp reaches through the
+built-in `openrouter` provider and its `openrouter-decisions` wire;
 `models.yml` declares the provider, and omp loads the model from OpenRouter's
 `?output_modalities=decisions` catalog. The key is `OPENROUTER_API_KEY` — in
 `~/.zshenv.local`, a `pass` entry, or a macOS Keychain item of that name. When
