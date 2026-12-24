@@ -8,6 +8,31 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.18.1] - 2026-12-24
+
+### Fixed
+
+- **`--only` now installs only the selected packages' dependencies.** System
+  tools (`zsh` → zsh/fzf/fd, `nvim` → ripgrep/shellcheck/jq, `vim` →
+  ripgrep/fzf/jq, `tmux` → tmux) and mise tools (`omp` → node+bun, `pi` →
+  node+pi, `nvim` → node+go+make+neovim, `vim` → node+go+vim) follow the
+  selection; `zsh` still installs the mise binary because `.zshrc` activates it.
+  OpenDesign wrappers and `codebase-memory-mcp` run only for `omp`; RTK install
+  and harness refresh only for selected `omp`/`pi`; Oh My Zsh, powerlevel10k,
+  and Arduino only for `zsh`/`nvim`. Claude Code deployment and Lightpanda are
+  full-install steps; `sync-dotfiles.sh` applies the same selection to the
+  Claude merge and RTK refresh. `--only omp` on Ubuntu no longer pulls tmux,
+  zsh, fzf, ripgrep, or the unavailable `lazygit`.
+- **Deleted `lazygit` from bootstrap and fixed Debian package installs.** The
+  Debian package list no longer stops at a blank continuation line, so `fzf` is
+  actually installed by apt, and package probes use the installed binary names
+  (`rg`, `fdfind`) so they do not reinstall every run.
+- **Dead `~/.fzf.zsh` generator removed.** zsh key bindings and completion come
+  from oh-my-zsh's fzf plugin, which also supports pre-0.48 fzf such as Ubuntu
+  apt's. `setup_fzf` was never sourced and wrote an empty file there.
+- **`lazygit` is no longer a bootstrap requirement.** Nothing in the tracked
+  configs uses it and Ubuntu has no apt package for it.
+
 ## [1.18.0] - 2026-12-23
 
 ### Removed

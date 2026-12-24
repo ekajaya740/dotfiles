@@ -75,6 +75,22 @@ resolve_selection() {
     done
 }
 
+# selection_includes <package> — true when the resolved STOW_SELECTION contains it.
+selection_includes() {
+    local pkg
+    for pkg in ${STOW_SELECTION[@]+"${STOW_SELECTION[@]}"}; do
+        [[ "$pkg" == "$1" ]] && return 0
+    done
+    return 1
+}
+
+# selection_is_full — true when every package is selected. STOW_SELECTION is
+# validated, deduplicated and emitted in ALL_PACKAGES order, so equal lengths
+# mean the same set.
+selection_is_full() {
+    [[ ${#STOW_SELECTION[@]} -eq ${#ALL_PACKAGES[@]} ]]
+}
+
 # stow_flags_for <package> — print the stow flags that package needs.
 stow_flags_for() {
     local pkg="$1" nf

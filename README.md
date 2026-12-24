@@ -159,6 +159,10 @@ The `bootstrap.sh` script handles everything including mise, node, yarn, make, n
 bash bootstrap.sh
 ```
 
+To install only one package's config and dependencies, pass `--only`
+(e.g. `bash bootstrap.sh --only omp`), or use `--harness`, `--editor`, or
+`--shell`. See [AGENTS.md](./AGENTS.md#selecting-packages) for the exact scope.
+
 ### Manual install
 
 #### mise (runtime version manager)

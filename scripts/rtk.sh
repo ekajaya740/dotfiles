@@ -36,17 +36,18 @@ install_rtk() {
     return 0
 }
 
-# refresh_rtk_harnesses — rewrite the tracked extension files from the installed
-# binary. Only omp and pi carry a file this repo tracks; Claude reads
-# its hook from the settings template instead, and cursor/hermes keep their hook
-# config machine-local, so neither is refreshed here.
+# refresh_rtk_harnesses [agent...] — rewrite the tracked extension files from
+# the installed binary. Only omp and pi carry a file this repo tracks; pass the
+# selected agents, or no arguments to refresh both.
 refresh_rtk_harnesses() {
     if ! command -v rtk >/dev/null 2>&1; then
         _rtk_warn "rtk missing; harness extensions not refreshed"
         return 0
     fi
+    local agents=("$@")
+    [[ ${#agents[@]} -gt 0 ]] || agents=(omp pi)
     local agent
-    for agent in omp pi; do
+    for agent in "${agents[@]}"; do
         if rtk init --agent "$agent" --global --auto-patch >/dev/null 2>&1; then
             _rtk_ok "rtk $agent extension synced"
         else

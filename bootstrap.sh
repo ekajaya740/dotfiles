@@ -116,10 +116,21 @@ ensure_repo() {
 }
 
 # ── package installation ────────────────────────────────────
+# Some packages install a binary whose name differs from the package
+# (ripgrep → rg, Debian's fd-find → fdfind). Probe the binary, not the
+# package, or every run reinstalls them.
+pkg_probe_cmd() {
+    case "$1" in
+        ripgrep) echo rg ;;
+        fd-find) echo fdfind ;;
+        *)       echo "$1" ;;
+    esac
+}
+
 install_packages() {
-    local missing=()
+    local missing=() pkg
     for pkg in "$@"; do
-        has_cmd "$pkg" || missing+=("$pkg")
+        has_cmd "$(pkg_probe_cmd "$pkg")" || missing+=("$pkg")
     done
     if [[ ${#missing[@]} -eq 0 ]]; then
         ok "all required packages already installed"
@@ -190,6 +201,59 @@ load_packages() {
 # place (destroying a symlink), and a plugin assembled from per-file symlinks is
 # rejected. It is deployed by claude/install.sh instead.
 
+# Runtime CLI tools each stow package needs. Emits command names; mapped to
+# package names per platform in install_system_deps. Packages absent here need
+# only what mise/RTK installs themselves.
+selection_system_deps() {
+    local pkg
+    for pkg in "${STOW_SELECTION[@]}"; do
+        case "$pkg" in
+            zsh)       printf '%s\n' zsh fzf fd ;;
+            tmux)      printf '%s\n' tmux ;;
+            nvim)      printf '%s\n' rg shellcheck jq ;;
+            vim)       printf '%s\n' rg fzf jq ;;
+            omp|pi)    ;;  # toolchain comes from mise and RTK
+        esac
+    done | awk '!seen[$0]++'
+}
+
+# Install stow plus the tools the selected packages use — never the full set,
+# so --only omp on Ubuntu does not pull tmux, zsh, or an unavailable lazygit.
+install_system_deps() {
+    local tool pkgs=() need_fd=false
+
+    has_cmd stow || pkgs+=(stow)
+
+    while IFS= read -r tool; do
+        [[ -n "$tool" ]] || continue
+        case "$tool" in
+            fd)
+                need_fd=true
+                if [[ "$PLATFORM" == debian ]]; then
+                    has_cmd fd || has_cmd fdfind || pkgs+=(fd-find)
+                else
+                    has_cmd fd || pkgs+=(fd)
+                fi
+                ;;
+            rg) has_cmd rg || pkgs+=(ripgrep) ;;
+            *)  has_cmd "$tool" || pkgs+=("$tool") ;;
+        esac
+    done < <(selection_system_deps)
+
+    if [[ ${#pkgs[@]} -eq 0 ]]; then
+        ok "all required packages already installed"
+    else
+        install_packages "${pkgs[@]}"
+    fi
+
+    # On Debian fd comes from fd-find as `fdfind`; expose it as `fd` only when
+    # the selection actually needs it.
+    if $need_fd && [[ "$PLATFORM" == debian ]] && has_cmd fdfind && ! has_cmd fd; then
+        sudo ln -sf "$(command -v fdfind)" /usr/local/bin/fd 2>/dev/null \
+            || warn "could not link fdfind to fd"
+    fi
+}
+
 # Which packages this run should touch. Empty SELECTION (and --all) means every
 # package; otherwise resolve_selection validates the names and expands groups.
 resolve_packages() {
@@ -210,8 +274,6 @@ resolve_packages() {
 
 stow_packages() {
     local adopt=$ADOPT
-
-    resolve_packages
 
     info "stowing packages: $(IFS=' '; echo "${STOW_SELECTION[*]}")"
     $adopt && info "  --adopt mode: existing files will be replaced"
@@ -264,21 +326,6 @@ setup_arch_extras() {
     # nothing arch-specific beyond base packages for now
 }
 
-setup_debian_extras() {
-    info "Debian extras"
-    # ripgrep is rg, fd-find is fdfind on Debian
-    if ! has_cmd rg && has_cmd apt-get; then
-        install_packages ripgrep 2>/dev/null || true
-    fi
-    if ! has_cmd fdfind && has_cmd apt-get; then
-        install_packages fd-find 2>/dev/null || true
-    fi
-    # symlink fdfind → fd for consistency with other platforms
-    if has_cmd fdfind && ! has_cmd fd; then
-        sudo ln -sf "$(command -v fdfind)" /usr/local/bin/fd 2>/dev/null || true
-    fi
-}
-
 # ── oh-my-zsh ───────────────────────────────────────────────
 setup_ohmyzsh() {
     if [[ -d "$HOME/.oh-my-zsh" ]]; then
@@ -328,23 +375,52 @@ setup_powerlevel10k() {
     esac
 }
 
-# ── fzf ─────────────────────────────────────────────────────
-setup_fzf() {
-    if has_cmd fzf; then
-        # install keybindings and completion
-        if [[ ! -f "$HOME/.fzf.zsh" ]]; then
-            "$(command -v fzf)" --zsh 2>/dev/null | head -1 > "$HOME/.fzf.zsh" 2>/dev/null || true
-        fi
+# ── mise (runtime version manager) ──────────────────────────
+# mise tools required by the selection. A full install keeps the complete
+# toolchain; --only pulls just what the chosen packages use.
+selection_mise_tools() {
+    if selection_is_full; then
+        printf '%s\n' \
+            node@lts yarn@latest pnpm@12.29.0 bun@1.4.5 go@1.26 \
+            claude@2.1.339 make@latest neovim@stable vim@latest pi@latest
+        return 0
     fi
+
+    local pkg
+    for pkg in "${STOW_SELECTION[@]}"; do
+        case "$pkg" in
+            omp)       printf '%s\n' node@lts bun@1.4.5 ;;
+            pi)        printf '%s\n' node@lts pi@latest ;;
+            nvim)      printf '%s\n' node@lts go@1.26 make@latest neovim@stable ;;
+            vim)       printf '%s\n' node@lts go@1.26 vim@latest ;;
+            zsh|tmux)  ;;
+        esac
+    done | awk '!seen[$0]++'
 }
 
-# ── mise (runtime version manager) ──────────────────────────
 setup_mise() {
+    local tools=() tool
+    while IFS= read -r tool; do
+        [[ -n "$tool" ]] && tools+=("$tool")
+    done < <(selection_mise_tools)
+
+    # zsh/.zshrc runs `mise activate zsh`, so zsh needs the binary even when
+    # the selection has no mise-managed tools.
+    if [[ ${#tools[@]} -eq 0 ]] && ! selection_includes zsh; then
+        info "no mise tools required by the selected packages"
+        return 0
+    fi
+
     if ! has_cmd mise; then
         info "installing mise"
         curl -fsSL https://mise.run | MISE_QUIET=1 sh
     else
         ok "mise already installed"
+    fi
+
+    if [[ ${#tools[@]} -eq 0 ]]; then
+        ok "mise installed for zsh activation"
+        return 0
     fi
 
     # Source mise for this script session so `mise use` works
@@ -358,20 +434,10 @@ setup_mise() {
     # in zsh finds them; bun otherwise writes its global bin to ~/.cache/.bun.
     export BUN_INSTALL="${BUN_INSTALL:-$HOME/.bun}"
 
-    # Install dev tools via mise. They are pinned deliberately so a toolchain
-    # bump is a reviewable diff rather than an overnight surprise.
-    info "installing node, yarn, pnpm, bun, go, claude, make, neovim, vim, pi via mise"
-    mise use -g \
-        node@lts \
-        yarn@latest \
-        pnpm@12.29.0 \
-        bun@1.4.5 \
-        go@1.26 \
-        claude@2.1.339 \
-        make@latest \
-        neovim@stable \
-        vim@latest \
-        pi@latest
+    # Install the selected dev tools via mise. They are pinned deliberately so
+    # a toolchain bump is a reviewable diff rather than an overnight surprise.
+    info "installing $(IFS=', '; echo "${tools[*]}") via mise"
+    mise use -g "${tools[@]}"
 
     # Project .nvmrc/.ruby-version/.python-version files resolve through mise,
     # so nvm/rbenv/pyenv are not needed.
@@ -381,6 +447,10 @@ setup_mise() {
     done
 
     ok "mise tools installed"
+
+    if ! selection_includes omp; then
+        return 0
+    fi
 
     # omp (oh-my-pi) is not in the mise registry — install via bun
     if ! has_cmd omp; then
@@ -394,10 +464,10 @@ setup_mise() {
         ok "omp already installed"
     fi
 
-    # codebase-memory-mcp is enabled by default in every harness's MCP config
-    # (omp, pi, Claude Code), so it must exist or each one logs
-    # a spawn failure on startup. It is a plain npm package, installed globally
-    # through mise's node so the binary lands on PATH as `codebase-memory-mcp`.
+    # codebase-memory-mcp is enabled by default in omp's MCP config, so it must
+    # exist or omp logs a spawn failure on startup. It is a plain npm package,
+    # installed globally through mise's node so the binary lands on PATH as
+    # `codebase-memory-mcp`.
     if ! has_cmd codebase-memory-mcp; then
         info "installing codebase-memory-mcp"
         mise use -g npm:codebase-memory-mcp@latest
@@ -519,18 +589,23 @@ setup_neovim() {
 setup_machine_specific() {
     info "Applying machine-specific agent config..."
 
-    # Claude Code: user-scope MCP servers live in ~/.claude.json, which also
-    # holds OAuth tokens and project state, so it is merged (not stowed).
-    if [[ -f "$DOTFILES_REPO/claude/install.sh" ]]; then
+    # Claude Code deploy is a full-install step: claude is not a stow package,
+    # so --only narrows away from it.
+    if selection_is_full && [[ -f "$DOTFILES_REPO/claude/install.sh" ]]; then
         bash "$DOTFILES_REPO/claude/install.sh" || warn "claude MCP merge had errors (non-fatal)"
     fi
 
     # Config that lives outside this repo (a service on one host, an app's own
     # settings tree) is named in LOCAL-CONFIG.md, not linked into the tree.
 
-    # RTK ships the harness extension files itself; refresh the tracked ones so
-    # a pulled tree matches the installed binary (see scripts/rtk.sh).
-    refresh_rtk_harnesses
+    # RTK ships the harness extension files itself; refresh only the selected
+    # harnesses so a pulled tree matches the installed binary (scripts/rtk.sh).
+    local rtk_agents=()
+    selection_includes omp && rtk_agents+=(omp)
+    selection_includes pi && rtk_agents+=(pi)
+    if [[ ${#rtk_agents[@]} -gt 0 ]]; then
+        refresh_rtk_harnesses "${rtk_agents[@]}"
+    fi
 
     ok "Machine-specific config applied"
 
@@ -543,8 +618,8 @@ post_install_checks() {
     # Backup any existing files that would conflict
     # (stow will refuse if files already exist)
 
-    # Ensure .zshenv.local exists (sourced by .zshenv)
-    if [[ ! -f "$HOME/.zshenv.local" ]]; then
+    # Ensure .zshenv.local exists (sourced by .zshenv) when zsh is selected
+    if selection_includes zsh && [[ ! -f "$HOME/.zshenv.local" ]]; then
         info "creating ~/.zshenv.local from the tracked example"
         cp "$DOTFILES_REPO/zsh/.zshenv.local.example" "$HOME/.zshenv.local"
     fi
@@ -553,8 +628,10 @@ post_install_checks() {
     # must stay real directories, never symlinks into the repo — otherwise the
     # app writes state (sessions, tokens) into git. Mirrors STOW_NO_FOLDING.
     local folded=()
-    local state_dirs=("$HOME/.omp" "$HOME/.pi")
-    for d in "${state_dirs[@]}"; do
+    local state_dirs=()
+    selection_includes omp && state_dirs+=("$HOME/.omp")
+    selection_includes pi && state_dirs+=("$HOME/.pi")
+    for d in ${state_dirs[@]+"${state_dirs[@]}"}; do
         [[ -L "$d" ]] && folded+=("$d")
     done
     if [[ ${#folded[@]} -gt 0 ]]; then
@@ -562,8 +639,8 @@ post_install_checks() {
         warn "  fix: rm the symlink, mkdir -p it, then stow --no-folding <pkg>"
     fi
 
-    # Validate YAML
-    if has_cmd python3; then
+    # Validate YAML for the selected harness
+    if selection_includes omp && has_cmd python3; then
         python3 -c "
 import yaml, sys
 for f in ['omp/.omp/agent/config.yml', 'omp/.omp/agent/models.yml']:
@@ -591,47 +668,32 @@ main() {
 
     # Package lists and helpers now that the repo exists.
     load_packages
+    # Resolve the selection before dependency installation so only the tools
+    # the chosen packages need are pulled in.
+    resolve_packages
     # shellcheck source=scripts/rtk.sh
     source "$DOTFILES_REPO/scripts/rtk.sh"
 
     if ! $SKIP_DEPS; then
-        # 2. Install GNU Stow (prerequisite for everything else)
-        install_packages stow
+        # 2. Install GNU Stow and the tools the selected packages need
+        install_system_deps
 
-        # 3. Install platform tool dependencies (neovim, vim managed by mise)
+        # 3. Platform extras
         case $PLATFORM in
-            macos)
-                install_packages \
-                    tmux zsh \
-                    ripgrep fd shellcheck jq \
-                    fzf lazygit
-                setup_macos_extras
-                ;;
-            arch)
-                install_packages \
-                    tmux zsh \
-                    ripgrep fd shellcheck jq \
-                    fzf lazygit
-                setup_arch_extras
-                ;;
-            debian)
-                install_packages \
-                    tmux zsh \
-                    ripgrep fd-find shellcheck jq \
-
-                    fzf lazygit
-                setup_debian_extras
-                ;;
+            macos) setup_macos_extras ;;
+            arch)  setup_arch_extras ;;
         esac
 
-        # Lightpanda headless browser (MCP server for browser automation)
-        if ! has_cmd lightpanda; then
+        # Lightpanda headless browser (optional; wired into no tracked config)
+        if selection_is_full && ! has_cmd lightpanda; then
             info "installing Lightpanda"
             curl -fsSL https://pkg.lightpanda.io/install.sh | bash
         fi
 
-        # rtk: the binary every harness hook shells out to
-        install_rtk
+        # rtk: the binary harness hooks shell out to
+        if selection_includes omp || selection_includes pi; then
+            install_rtk
+        fi
     else
         info "skipping system package and tool installation (--skip-deps)"
     fi
@@ -645,22 +707,21 @@ main() {
         # 4. mise (node, yarn, make, neovim, vim, pi)
         setup_mise
 
-        # 4a. OpenDesign MCP wrappers and unit (server off in mcp.json)
-        setup_opendesign_mcp
+        # 4a. OpenDesign MCP wrappers and unit (server off in omp's mcp.json)
+        if selection_includes omp; then
+            setup_opendesign_mcp
+        fi
 
         # 4b. Optional editor toolchain for .ino files
-        if ! $SKIP_DEPS; then
+        if ! $SKIP_DEPS && selection_includes nvim; then
             setup_arduino
         fi
 
-        # 5. Oh My Zsh
-        setup_ohmyzsh
-
-        # 6. Powerlevel10k
-        setup_powerlevel10k
-
-        # 7. fzf keybindings
-        setup_fzf
+        # 5-6. Zsh stack (Oh My Zsh, Powerlevel10k)
+        if selection_includes zsh; then
+            setup_ohmyzsh
+            setup_powerlevel10k
+        fi
     fi
 
     # 8. Stow the selected packages (all of them unless --only/--harness was given)
@@ -674,7 +735,9 @@ main() {
     # 9. Machine-specific agent config (extensions, hooks, trust)
     setup_machine_specific
 
-    setup_neovim
+    if selection_includes nvim; then
+        setup_neovim
+    fi
 
     # 10. Validation
     post_install_checks

@@ -113,8 +113,9 @@ if command -v jq &>/dev/null; then
 fi
 
 # Claude user-scope MCP servers are merged (never stowed) into ~/.claude.json,
-# which also holds secrets and project state.
-if [[ -f "$DOTFILES/claude/install.sh" ]]; then
+# which also holds secrets and project state. claude is not a stow package, so
+# --only skips this full-install step.
+if selection_is_full && [[ -f "$DOTFILES/claude/install.sh" ]]; then
     bash "$DOTFILES/claude/install.sh" >/dev/null 2>&1 && echo "OK: claude MCP servers merged" || echo "WARN: claude MCP merge failed"
 fi
 
@@ -122,8 +123,13 @@ fi
 # ships. A pull can bump the binary; refreshing rewrites the tracked copies in
 # omp/ and pi/ through their symlinks, so the change shows up as a
 # dotfiles diff instead of drifting silently. Same helper as bootstrap.sh.
-install_rtk
-refresh_rtk_harnesses
+rtk_agents=()
+selection_includes omp && rtk_agents+=(omp)
+selection_includes pi && rtk_agents+=(pi)
+if [[ ${#rtk_agents[@]} -gt 0 ]]; then
+    install_rtk
+    refresh_rtk_harnesses "${rtk_agents[@]}"
+fi
 
 
 echo "sync complete: $(date)"
