@@ -375,6 +375,76 @@ setup_powerlevel10k() {
     esac
 }
 
+# ── default shell ───────────────────────────────────────────
+# current_login_shell — print the login shell recorded for the user. macOS
+# keeps it in the Directory Service record, Linux in /etc/passwd; fall back to
+# $SHELL when neither lookup works.
+current_login_shell() {
+    local shell_path=""
+    case $PLATFORM in
+        macos)
+            shell_path="$(dscl . -read "/Users/$USER" UserShell 2>/dev/null \
+                | awk '/UserShell:/ {print $2}')"
+            ;;
+        *)
+            if has_cmd getent; then
+                shell_path="$(getent passwd "$USER" 2>/dev/null | cut -d: -f7)"
+            fi
+            ;;
+    esac
+    printf '%s\n' "${shell_path:-${SHELL:-}}"
+}
+
+# setup_zsh_shell — make zsh the login shell automatically. No-op when it
+# already is. Adds zsh to /etc/shells when missing (chsh refuses unlisted
+# shells) and falls back to a warning with the manual command if the change
+# fails, so bootstrap stays non-fatal.
+setup_zsh_shell() {
+    local zsh_path current candidate changed=false
+    zsh_path="$(command -v zsh 2>/dev/null || true)"
+    if [[ -z "$zsh_path" ]]; then
+        for candidate in /bin/zsh /usr/bin/zsh /opt/homebrew/bin/zsh; do
+            if [[ -x "$candidate" ]]; then
+                zsh_path="$candidate"
+                break
+            fi
+        done
+    fi
+    if [[ -z "$zsh_path" || ! -x "$zsh_path" ]]; then
+        warn "zsh not found; leaving the login shell unchanged"
+        return 0
+    fi
+
+    current="$(current_login_shell)"
+    if [[ "$current" == "$zsh_path" ]]; then
+        ok "login shell is already $zsh_path"
+        return 0
+    fi
+
+    info "setting login shell to $zsh_path (currently ${current:-unknown})"
+    if [[ -r /etc/shells ]] && ! grep -qxF "$zsh_path" /etc/shells 2>/dev/null; then
+        if require_sudo; then
+            printf '%s\n' "$zsh_path" | sudo tee -a /etc/shells >/dev/null 2>&1 \
+                || warn "could not add $zsh_path to /etc/shells"
+        else
+            warn "$zsh_path is not in /etc/shells; add it before changing the shell"
+        fi
+    fi
+
+    if require_sudo && sudo chsh -s "$zsh_path" "$USER" >/dev/null 2>&1; then
+        changed=true
+    elif chsh -s "$zsh_path" >/dev/null 2>&1; then
+        changed=true
+    fi
+
+    if $changed || [[ "$(current_login_shell)" == "$zsh_path" ]]; then
+        ok "login shell set to $zsh_path"
+    else
+        warn "could not change the login shell automatically; run: chsh -s $zsh_path"
+    fi
+    return 0
+}
+
 # ── mise (runtime version manager) ──────────────────────────
 # mise tools required by the selection. A full install keeps the complete
 # toolchain; --only pulls just what the chosen packages use.
@@ -431,8 +501,11 @@ setup_mise() {
     fi
 
     # Bun global installs (oh-my-pi) must land under ~/.bun so the PATH entry
-    # in zsh finds them; bun otherwise writes its global bin to ~/.cache/.bun.
+    # in ~/.zshenv finds them; bun otherwise writes its global bin to
+    # ~/.cache/.bun. Put the bin dir on this script's PATH too so the omp
+    # check below sees a freshly installed binary.
     export BUN_INSTALL="${BUN_INSTALL:-$HOME/.bun}"
+    export PATH="$BUN_INSTALL/bin:$PATH"
 
     # Install the selected dev tools via mise. They are pinned deliberately so
     # a toolchain bump is a reviewable diff rather than an overnight surprise.
@@ -598,13 +671,18 @@ setup_machine_specific() {
     # Config that lives outside this repo (a service on one host, an app's own
     # settings tree) is named in LOCAL-CONFIG.md, not linked into the tree.
 
-    # RTK ships the harness extension files itself; refresh only the selected
+    # RTK ships the harness extension files itself. A full selection refreshes
+    # every installed harness; --only narrows the refresh to the selected
     # harnesses so a pulled tree matches the installed binary (scripts/rtk.sh).
     local rtk_agents=()
-    selection_includes omp && rtk_agents+=(omp)
-    selection_includes pi && rtk_agents+=(pi)
-    if [[ ${#rtk_agents[@]} -gt 0 ]]; then
-        refresh_rtk_harnesses "${rtk_agents[@]}"
+    if selection_is_full; then
+        refresh_rtk_harnesses
+    else
+        selection_includes omp && rtk_agents+=(omp)
+        selection_includes pi && rtk_agents+=(pi)
+        if [[ ${#rtk_agents[@]} -gt 0 ]]; then
+            refresh_rtk_harnesses "${rtk_agents[@]}"
+        fi
     fi
 
     ok "Machine-specific config applied"
@@ -698,7 +776,7 @@ main() {
         info "skipping system package and tool installation (--skip-deps)"
     fi
 
-    # Steps 4-7 install toolchains (mise, oh-my-zsh, p10k, fzf). --sync-only
+    # Steps 4-6 install toolchains (mise, zsh stack incl. login shell). --sync-only
     # promises "only restow symlinks, skip everything else", so it must skip
     # these too — running them here used to upgrade tools under a plain restow.
     if $SYNC_ONLY; then
@@ -717,9 +795,10 @@ main() {
             setup_arduino
         fi
 
-        # 5-6. Zsh stack (Oh My Zsh, Powerlevel10k)
+        # 5-6. Zsh stack (Oh My Zsh, login shell, Powerlevel10k)
         if selection_includes zsh; then
             setup_ohmyzsh
+            setup_zsh_shell
             setup_powerlevel10k
         fi
     fi
@@ -754,9 +833,6 @@ main() {
 
       • Launch Neovim to auto-install plugins:
           nvim +Lazy sync
-
-      • Optional: set up Zsh as your default shell:
-          chsh -s "$(which zsh)"
 
       • Install platform-specific agents:
           macOS:  brew install omp

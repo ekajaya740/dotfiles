@@ -9,7 +9,8 @@
 # copies in omp/ and pi/ are refreshed from the installed binary
 # rather than hand-maintained. Those paths are symlinks into the stow packages,
 # so an upstream change lands as a dotfiles diff to commit instead of drifting
-# silently.
+# silently. Every other harness rtk can hook user-globally is initialized too
+# when the harness is present on the host; its hook config stays machine-local.
 # ─────────────────────────────────────────────────────────────
 
 # Output helpers: bootstrap.sh defines info/ok/warn, sync-dotfiles.sh does not.
@@ -36,22 +37,85 @@ install_rtk() {
     return 0
 }
 
-# refresh_rtk_harnesses [agent...] — rewrite the tracked extension files from
-# the installed binary. Only omp and pi carry a file this repo tracks; pass the
-# selected agents, or no arguments to refresh both.
-refresh_rtk_harnesses() {
-    if ! command -v rtk >/dev/null 2>&1; then
-        _rtk_warn "rtk missing; harness extensions not refreshed"
+# Harnesses rtk can initialize user-globally. Project-scoped targets (windsurf,
+# cline, kilocode, kimi) write rules into the current project even with
+# --global, so they are not refreshed here.
+RTK_GLOBAL_HARNESSES=(omp pi claude opencode gemini codex copilot hermes cursor trae antigravity droid vibe)
+
+# _rtk_harness_present <command> [path...] — true when the harness CLI is on
+# PATH or in bun's global bin, or one of its config paths exists. Detection
+# keeps refresh from creating config trees for harnesses this host does not use.
+_rtk_harness_present() {
+    local cmd="$1" path
+    shift
+    if command -v "$cmd" >/dev/null 2>&1 || [[ -x "$HOME/.bun/bin/$cmd" ]]; then
         return 0
     fi
-    local agents=("$@")
-    [[ ${#agents[@]} -gt 0 ]] || agents=(omp pi)
+    for path in "$@"; do
+        if [[ -e "$path" ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+# _rtk_init_harness <agent> — run `rtk init` for one user-global harness from
+# $HOME. Codex rejects --auto-patch and its global init is non-interactive
+# without it.
+_rtk_init_harness() {
+    local agent="$1"
+    case "$agent" in
+        opencode) (cd "$HOME" && rtk init --opencode --global --auto-patch) >/dev/null 2>&1 ;;
+        gemini)   (cd "$HOME" && rtk init --gemini --global --auto-patch) >/dev/null 2>&1 ;;
+        codex)    (cd "$HOME" && rtk init --codex --global) >/dev/null 2>&1 ;;
+        copilot)  (cd "$HOME" && rtk init --copilot --global --auto-patch) >/dev/null 2>&1 ;;
+        *)        (cd "$HOME" && rtk init --agent "$agent" --global --auto-patch) >/dev/null 2>&1 ;;
+    esac
+}
+
+# refresh_rtk_harnesses [agent...] — initialize rtk for the named harnesses
+# (bootstrap --only scopes the selection), or with no arguments for every
+# global harness present on the host. omp and pi carry tracked files this repo
+# ships; the rest (claude, opencode, gemini, codex, copilot, hermes, cursor,
+# trae, antigravity, droid, vibe) keep their hook config machine-local. Without
+# arguments only harnesses whose CLI or config dir exists are touched, so no
+# stray config trees are created.
+refresh_rtk_harnesses() {
+    if ! command -v rtk >/dev/null 2>&1; then
+        _rtk_warn "rtk missing; harness hooks not refreshed"
+        return 0
+    fi
     local agent
-    for agent in "${agents[@]}"; do
-        if rtk init --agent "$agent" --global --auto-patch >/dev/null 2>&1; then
-            _rtk_ok "rtk $agent extension synced"
+    if [[ $# -gt 0 ]]; then
+        for agent in "$@"; do
+            if _rtk_init_harness "$agent"; then
+                _rtk_ok "rtk $agent hooks synced"
+            else
+                _rtk_warn "rtk $agent hooks not synced"
+            fi
+        done
+        return 0
+    fi
+    for agent in "${RTK_GLOBAL_HARNESSES[@]}"; do
+        case "$agent" in
+            omp)         _rtk_harness_present omp "$HOME/.omp" || continue ;;
+            pi)          _rtk_harness_present pi "$HOME/.pi" || continue ;;
+            claude)      _rtk_harness_present claude "$HOME/.claude" || continue ;;
+            opencode)    _rtk_harness_present opencode "${XDG_CONFIG_HOME:-$HOME/.config}/opencode" || continue ;;
+            gemini)      _rtk_harness_present gemini "$HOME/.gemini" || continue ;;
+            codex)       _rtk_harness_present codex "$HOME/.codex" || continue ;;
+            copilot)     _rtk_harness_present copilot "$HOME/.copilot" || continue ;;
+            hermes)      _rtk_harness_present hermes "$HOME/.hermes" || continue ;;
+            cursor)      _rtk_harness_present cursor "$HOME/.cursor" || _rtk_harness_present cursor-agent "$HOME/.cursor" || continue ;;
+            trae)        _rtk_harness_present trae "$HOME/.trae" || continue ;;
+            antigravity) _rtk_harness_present antigravity "$HOME/.gemini/antigravity-cli" || continue ;;
+            droid)       _rtk_harness_present droid "$HOME/.factory" || continue ;;
+            vibe)        _rtk_harness_present vibe "$HOME/.vibe" || continue ;;
+        esac
+        if _rtk_init_harness "$agent"; then
+            _rtk_ok "rtk $agent hooks synced"
         else
-            _rtk_warn "rtk $agent extension not synced"
+            _rtk_warn "rtk $agent hooks not synced"
         fi
     done
     return 0

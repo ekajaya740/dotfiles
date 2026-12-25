@@ -170,10 +170,6 @@ eval "$(mise activate zsh)" 2>/dev/null || true
 
 export PATH="$HOME/.local/bin:$PATH"
 
-# Bun (global installs; keep bun's bin out of the XDG cache)
-export BUN_INSTALL="${BUN_INSTALL:-$HOME/.bun}"
-export PATH="$HOME/.bun/bin:$PATH"
-
 # Docker alias (Apple container)
 ! command -v docker &>/dev/null && alias docker="container"
 
@@ -183,3 +179,6 @@ export PATH="$HOME/.local/bin:$PATH"
 # Vite+ bin (https://viteplus.dev)
 [[ -r "$HOME/.vite-plus/env" ]] && . "$HOME/.vite-plus/env"
 export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+
+# bun completions (BUN_INSTALL and its PATH entry come from ~/.zshenv)
+[ -s "${BUN_INSTALL:-$HOME/.bun}/_bun" ] && source "${BUN_INSTALL:-$HOME/.bun}/_bun"

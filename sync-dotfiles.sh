@@ -123,12 +123,19 @@ fi
 # ships. A pull can bump the binary; refreshing rewrites the tracked copies in
 # omp/ and pi/ through their symlinks, so the change shows up as a
 # dotfiles diff instead of drifting silently. Same helper as bootstrap.sh.
-rtk_agents=()
-selection_includes omp && rtk_agents+=(omp)
-selection_includes pi && rtk_agents+=(pi)
-if [[ ${#rtk_agents[@]} -gt 0 ]]; then
+# A full selection refreshes every installed harness; --only narrows to the
+# selected harnesses.
+if selection_is_full; then
     install_rtk
-    refresh_rtk_harnesses "${rtk_agents[@]}"
+    refresh_rtk_harnesses
+else
+    rtk_agents=()
+    selection_includes omp && rtk_agents+=(omp)
+    selection_includes pi && rtk_agents+=(pi)
+    if [[ ${#rtk_agents[@]} -gt 0 ]]; then
+        install_rtk
+        refresh_rtk_harnesses "${rtk_agents[@]}"
+    fi
 fi
 
 

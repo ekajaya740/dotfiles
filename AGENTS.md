@@ -24,7 +24,7 @@ This document provides guidelines for AI agents and automation tools working wit
 ├── hypr-lua/omarchy4/          → no config; Omarchy 4 Lua port (not stowed)
 ├── .stowrc                     → stow defaults for every run from here (ignores .DS_Store)
 ├── scripts/validate.sh         → the check suite; CI runs this exact script
-├── scripts/rtk.sh              → rtk install + harness-file refresh, shared by both installers
+├── scripts/rtk.sh              → rtk install + hook refresh for every installed harness, shared by both installers
 ├── scripts/release_dotfiles.py → tags CHANGELOG.md versions (see CI and Releases)
 ├── CHANGELOG.md                → drives releases; newest version first
 └── .github/workflows/          → validate.yml + release.yml
@@ -182,7 +182,8 @@ rather than quietly stowing nothing.
 
 Groups: `harness` (`omp pi`), `editor` (`nvim vim`),
 `shell` (`zsh tmux`). `--sync-only` skips toolchain setup (mise, oh-my-zsh,
-p10k) and only restows; `--skip-deps` additionally skips system packages.
+default login shell, p10k) and only restows; `--skip-deps` additionally
+skips system packages.
 `--only` and a group flag may be combined, and duplicates are collapsed.
 
 Note that `--only` narrows the **unstow** pass too, so selecting a subset never
@@ -195,11 +196,12 @@ selection, not just stowing:
   `vim` → node+go+vim; `zsh` installs the mise binary for its activation line;
 - per-package extras: OpenDesign wrappers and `codebase-memory-mcp` (`omp`),
   RTK install and harness refresh (`omp`/`pi` only, selected agents), Arduino
-  (`nvim`), Oh My Zsh and powerlevel10k (`zsh`).
+  (`nvim`), Oh My Zsh, default login shell and powerlevel10k (`zsh`).
 
 A full selection keeps the complete toolchain, Claude Code deployment, and
-Lightpanda. `--only omp` installs only omp's chain and stows only `omp`; `sync-dotfiles.sh`
-applies the same selection to the Claude merge and RTK refresh.
+Lightpanda, and refreshes RTK for every installed harness. `--only omp` installs
+only omp's chain and stows only `omp`; `sync-dotfiles.sh` applies the same
+selection to the Claude merge and RTK refresh.
 
 ## CI and Releases
 

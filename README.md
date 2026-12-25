@@ -126,6 +126,8 @@ arduino-cli core install arduino:avr
 
 - **Oh My Zsh** - Framework for managing zsh configuration
 - **Powerlevel10k** - Prompt theme
+- **Default shell** - `bootstrap.sh` sets zsh as the login shell when it is not already
+- **Bun path** - `BUN_INSTALL` and `~/.bun/bin` are exported from `.zshenv`, so non-interactive shells and agent hooks find bun (completions stay in `.zshrc`)
 - **Plugins** (custom, must install separately):
   - `zsh-autosuggestions` - Fish-like autosuggestions
   - `zsh-syntax-highlighting` - Real-time syntax highlighting

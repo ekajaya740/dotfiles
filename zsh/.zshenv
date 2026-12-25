@@ -57,6 +57,12 @@ if [[ -f "$HOME/.cargo/env" ]]; then
     source "$HOME/.cargo/env"
 fi
 
+# Bun (global installs; keep bun's bin out of the XDG cache). Exported here,
+# not in .zshrc, so non-interactive shells (agent hooks, `zsh -c`) find bun
+# and the global CLIs it installed too.
+export BUN_INSTALL="${BUN_INSTALL:-$HOME/.bun}"
+export PATH="$BUN_INSTALL/bin:$PATH"
+
 
 ## Platform detection
 if [[ -r /etc/os-release ]]; then
