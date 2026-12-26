@@ -22,6 +22,7 @@ file to read, nothing to create.
 | Shell secrets | `~/.zshenv.local` (e.g. `OPENCODE_API_KEY`, `DEEPSEEK_API_KEY`); `pass` and the macOS login Keychain are read by the zsh loaders | Credentials; gitignored |
 | GSC MCP credentials | `~/.config/mcp-gsc/{profill,work-of-ekajaya}/` (`client_secrets.json`, `token.json`) | OAuth client secrets and refresh tokens; mode 600, machine-local |
 | OpenCode Go | hosted BYOK endpoint; settings live in the OpenCode console, not here | External service, not part of these dotfiles |
+| omp device-local overlay | `~/.omp/config.local.yml`, loaded through `PI_CONFIG_FILES` from `~/.zshenv.local` | One host's model override (default role); other hosts keep the tracked `config.yml` |
 
 How the shell reaches these stores is covered in
 [`docs/secrets.md`](./docs/secrets.md).

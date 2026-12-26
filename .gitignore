@@ -3,6 +3,11 @@ nvim/nvim/plugin/
 # Zsh local overrides (secrets, host-specific config)
 zsh/.zshenv.local
 
+# Device-local omp overlay (PI_CONFIG_FILES); the live file sits outside the
+# repo at ~/.omp/config.local.yml. Unanchored so a copy inside any package dir
+# is ignored too.
+config.local.yml
+
 # Local config candidate list. `local-config.local` is a per-host symlink to a
 # markdown file kept OUTSIDE this repo (see LOCAL-CONFIG.md); it records the
 # machine's own config that could be promoted into a package here. The repo
