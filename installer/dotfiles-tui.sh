@@ -45,7 +45,9 @@ export TUI_ROOT
 source "$TUI_ROOT/lib/tui.sh"
 
 # The engine's own data. bootstrap.sh reads the same three files, so the UI
-# cannot offer a package or an extra the installer does not know.
+# cannot offer a package or an extra the installer does not know. Exported so
+# installer/run-engine.sh finds bootstrap.sh when the app is started directly.
+export DOTFILES_REPO="$REPO"
 # shellcheck source=../scripts/packages.sh
 source "$REPO/scripts/packages.sh"
 # shellcheck source=../scripts/extras.sh

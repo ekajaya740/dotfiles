@@ -18,8 +18,10 @@ run_visit() {
 
     # tui.exec's control row prints this command, so it stays short: the
     # wrapper reads the arguments and the status path from the environment.
+    # Run the app's OWN wrapper (APP_DIR), not one under DOTFILES_REPO: the
+    # repo being installed is not necessarily the repo this UI lives in.
     local cmd
-    cmd="$(printf '%q ' "$BASH" "$REPO/installer/run-engine.sh")"
+    cmd="$(printf '%q ' "$BASH" "$APP_DIR/run-engine.sh")"
 
     if declare -F tui.exec.cancel_pane >/dev/null; then
         tui.exec.cancel_pane out 2>/dev/null || true

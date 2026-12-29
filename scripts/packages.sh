@@ -40,18 +40,19 @@ group_packages() {
     esac
 }
 
-# package_description <package> — a short label for the installer UI. Keep it
-# narrow: the checkbox lives in a ~32-column pane and DABT sizes a pane from
-# its longest widget, so a long label collapses the layout.
+# package_description <package> — a short tag for the installer UI. Keep the
+# whole "name — tag" label under ~22 characters: DABT sizes a pane from its
+# widest widget, and the checkbox pane is 40% of the terminal (80 columns is
+# the smallest size the UI is expected to fit).
 package_description() {
     case "$1" in
-        nvim)    echo "LazyVim config" ;;
+        nvim)    echo "LazyVim" ;;
         vim)     echo ".vimrc" ;;
-        tmux)    echo "multiplexer config" ;;
+        tmux)    echo "multiplexer" ;;
         zsh)     echo "shell + p10k" ;;
         omp)     echo "agent config" ;;
-        pi)      echo "harness config" ;;
-        pi-roam) echo "optional server" ;;
+        pi)      echo "harness" ;;
+        pi-roam) echo "optional" ;;
         *)       echo "$1" ;;
     esac
 }

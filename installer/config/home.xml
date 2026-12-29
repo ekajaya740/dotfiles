@@ -5,14 +5,14 @@
   <bind key="ctrl+r" action="on_run" desc="Run bootstrap.sh"/>
 
   <pane id="root" split="h" border="none">
-    <pane id="pkgs" width="36%" title="Packages" border="single" class="panel" hpad="1">
+    <pane id="pkgs" width="40%" title="Packages" border="single" class="panel" hpad="1" strict_fit="false">
       <label id="lbl_pkgs" text="Stowed into ~ with stow" class="brand"/>
     </pane>
     <pane id="right" split="v" border="none">
-      <pane id="extras" height="46%" title="Extras (opt-in)" border="single" class="panel" hpad="1">
+      <pane id="extras" height="46%" title="Extras (opt-in)" border="single" class="panel" hpad="1" strict_fit="false">
         <label id="lbl_extras" text="Installed only when checked" class="brand"/>
       </pane>
-      <pane id="plan" title="Plan" border="single" class="panel" hpad="1">
+      <pane id="plan" title="Plan" border="single" class="panel" hpad="1" strict_fit="false">
         <list id="lst_plan" rows="7"/>
         <button id="btn_run"  text="[ Install ]"     action="on_run"    class="success_button" align="fill"/>
         <button id="btn_quit" text="[ Quit ]"        action="on_quit"   class="danger_button"  align="fill"/>

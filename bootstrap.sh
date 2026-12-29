@@ -930,14 +930,16 @@ ensure_dabt() {
         dabt_root
         return
     fi
-    err "DABT is required for --ui; install it with: $(dabt_install_hint)"
+    err "DABT is required for the installer UI; install it with: $(dabt_install_hint)"
     return 1
 }
 
+# launch_ui — start the app, or return 1 so main can fall back to the line flow.
+# Only an explicit --ui makes a failed start fatal, and main owns that decision.
 launch_ui() {
     local bash5 root
-    bash5="$(find_bash5)" || bash5="$(ensure_bash5)" || exit 1
-    root="$(dabt_root)" || root="$(ensure_dabt)" || exit 1
+    bash5="$(find_bash5)" || bash5="$(ensure_bash5)" || return 1
+    root="$(dabt_root)" || root="$(ensure_dabt)" || return 1
     export TUI_ROOT="$root"
     export DOTFILES_REPO
     # Prefill: the raw tokens this run was given; the UI expands groups.
@@ -950,7 +952,7 @@ launch_ui() {
     export DOTFILES_PREWITHOUT="$prewithout"
     $ADOPT && export DOTFILES_UI_ADOPT=1
     info "starting the installer UI (bash: $bash5)"
-    exec "$bash5" "$DOTFILES_REPO/installer/dotfiles-tui.sh"
+    exec "$bash5" "$DOTFILES_REPO/installer/dotfiles-tui.sh" || return 1
 }
 
 # ── main ────────────────────────────────────────────────────

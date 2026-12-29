@@ -4,12 +4,12 @@
   <footer items="tui.action.quit"/>
 
   <pane id="root" split="v" border="none">
-    <pane id="head" height="3c" title="bootstrap.sh" border="single" class="panel" hpad="1">
+    <pane id="head" height="3c" title="bootstrap.sh" border="single" class="panel" hpad="1" strict_fit="false">
       <label id="lbl_status" text="starting…" class="brand"/>
     </pane>
     <pane id="out" title="Output" border="single" scroll="both" class="panel"/>
-    <pane id="ctl" height="10c" title="Process" border="single" class="panel" hpad="1"/>
-    <pane id="foot" height="3c" border="none" hpad="1">
+    <pane id="ctl" height="10c" title="Process" border="single" class="panel" hpad="1" strict_fit="false"/>
+    <pane id="foot" height="3c" border="none" hpad="1" strict_fit="false">
       <button id="btn_back" text="[ Back to selection ]" action="on_back" align="center"/>
     </pane>
   </pane>
