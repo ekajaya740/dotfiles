@@ -161,6 +161,9 @@ The `bootstrap.sh` script handles everything including mise, node, yarn, make, n
 bash bootstrap.sh
 ```
 
+Run it as your normal user, not with `sudo`: it asks for sudo only when system
+packages need installing.
+
 To install only one package's config and dependencies, pass `--only`
 (e.g. `bash bootstrap.sh --only omp`), or use `--harness`, `--editor`, or
 `--shell`. See [AGENTS.md](./AGENTS.md#selecting-packages) for the exact scope.

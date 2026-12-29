@@ -87,14 +87,25 @@ detect_platform() {
 }
 PLATFORM=$(detect_platform)
 
-# ── root check helper (we don't need root for most things) ──
-require_sudo() {
+# ── sudo helper: prompt only when a step actually needs root ──
+# sudo -n succeeds with passwordless or cached credentials; otherwise ask on the
+# terminal. This lets one normal (non-root) run finish the bootstrap.
+ensure_sudo() {
     if [[ $EUID -eq 0 ]]; then
         return 0  # already root
     fi
-    if has_cmd sudo; then
-        sudo -n true 2>/dev/null && return 0
+    if ! has_cmd sudo; then
+        err "sudo is required for package installation but is not installed"
+        return 1
     fi
+    if sudo -n true 2>/dev/null; then
+        return 0
+    fi
+    info "sudo is required to install system packages; you may be prompted for your password"
+    if sudo -v; then
+        return 0
+    fi
+    err "sudo authentication failed; run bootstrap.sh from a terminal or run 'sudo -v' first"
     return 1
 }
 
@@ -155,8 +166,7 @@ install_packages() {
             ;;
 
         arch)
-            if ! require_sudo; then
-                err "sudo required for package installation on Arch"
+            if ! ensure_sudo; then
                 exit 1
             fi
             # prefer paru if available
@@ -170,8 +180,7 @@ install_packages() {
             ;;
 
         debian)
-            if ! require_sudo; then
-                err "sudo required for package installation on Debian/Ubuntu"
+            if ! ensure_sudo; then
                 exit 1
             fi
             sudo apt-get update -qq
@@ -738,6 +747,14 @@ main() {
 
     if [[ "$PLATFORM" == "unsupported" ]]; then
         err "unsupported platform: $(uname -s)"
+        exit 1
+    fi
+
+    # Stow must own symlinks as the real user, and yay/paru refuse to run as
+    # root. Package installation gets sudo on demand from ensure_sudo instead.
+    if [[ $EUID -eq 0 ]]; then
+        err "do not run bootstrap.sh with sudo/root"
+        err "Run it as your normal user; it asks for sudo only when installing system packages."
         exit 1
     fi
 
