@@ -856,12 +856,20 @@ state into this repo. `pi` is in `STOW_NO_FOLDING`.
 ## Neovim Plugin Notes
 
 - **Installer checks**: when `nvim` is selected, `setup_neovim` runs a headless
-  `Lazy! sync` (bounded at 900s where `timeout` exists), counts the pinned
-  plugins from `lazy-lock.json`, and audits Mason's `ensure_installed` list —
-  read through lazy's own spec — against
-  `${XDG_DATA_HOME:-~/.local/share}/nvim/mason/packages`. Missing names are
-  printed with the `:MasonInstall` command. Mason packages are never installed
-  implicitly: the configured list is a large download.
+  `Lazy! install` — exactly what `lazy-lock.json` pins, no updates, and skipped
+  under `--skip-deps`; bounded at 900s where `timeout` exists. It then counts the
+  pinned plugins and audits Mason's `ensure_installed` list against
+  `${XDG_DATA_HOME:-~/.local/share}/nvim/mason/packages`. The list is read with
+  `nvim -u NONE` (the file is a plain table, so nothing loads and nothing is
+  downloaded). Missing names are printed with the `:MasonInstall` command. Mason
+  packages are never installed implicitly: the configured list is a large
+  download, and `:Lazy sync` / `:MasonInstall` stay the explicit paths.
+- **`ensure_installed` is inert under `mason.nvim`.** mason.nvim has no such
+  option (only `mason-lspconfig` and `mason-tool-installer` consume a list), so
+  `lua/plugins/mason.lua` states intent but installs nothing. The bootstrap
+  audit reports that gap instead of hiding it. Making it self-installing means
+  adding `mason-tool-installer` and running `MasonToolsInstallSync` — a
+  deliberate change, not something the installer should do behind your back.
 - **Mason**: Use `mason-org/mason.nvim` (renamed from `williamboman/mason.nvim`)
 - **LSP**: LazyVim's built-in LSP stack is used (nvim-lspconfig, mason-lspconfig, nvim-cmp)
 - **Java**: Uses `nvim-java/nvim-java` (wraps jdtls with code actions, DAP, Spring Boot, test runner); NOT managed via Mason/lspconfig

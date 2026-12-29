@@ -25,10 +25,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   implementation. On Debian and Arch it primes `sudo -v` in the pane first,
   because the engine's `require_sudo` refuses a non-cached credential.
 - **Neovim install checks.** With `nvim` selected, `bootstrap.sh` now runs a
-  headless `:Lazy! sync`, reports the pinned plugin count, and audits Mason's
-  `ensure_installed` list against the packages on disk, naming each missing
-  LSP/DAP/linter and the `:MasonInstall` command. Nothing is downloaded
-  implicitly.
+  headless `:Lazy! install` — the pins in `lazy-lock.json`, never an update, and
+  skipped under `--skip-deps` — reports the pinned plugin count, and audits
+  Mason's `ensure_installed` list against the packages on disk, naming each
+  missing LSP/DAP/linter and the `:MasonInstall` command. The list is read with
+  `nvim -u NONE`, so the audit loads no plugin and downloads nothing. The list is
+  inert under `mason.nvim` itself; the audit reports that gap.
 - **The `claude` extra verifies the omp ACP bridge.** After deploying Claude it
   checks that the live `agents.json` carries the `claude-code` provider and that
   `npx` can launch the adapter, instead of assuming the omp side is wired.

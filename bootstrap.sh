@@ -836,19 +836,24 @@ _bounded() {
     fi
 }
 
-# mason_configured_packages — the ensure_installed list from the nvim config,
-# read through lazy's own spec so the lua file stays the single source.
+# mason_configured_packages — the ensure_installed list from the nvim config.
+# Read with `-u NONE`: plugins/mason.lua is a plain table, so this loads no
+# plugin, starts no lazy bootstrap, and downloads nothing. Starting the full
+# config here used to clone every plugin and drop that progress on stdout.
 mason_configured_packages() {
     local nvim_bin
     nvim_bin="$(command -v nvim 2>/dev/null || true)"
     [[ -n "$nvim_bin" ]] || return 1
-    # A first run (no plugin data yet) makes lazy print clone progress on
-    # stdout; keep only lines that are actually package names.
-    _bounded 120 "$nvim_bin" --headless -c 'lua
-local ok, s = pcall(function() return require("lazy.core.config").spec.plugins["mason.nvim"] end)
-if not ok or not s or type(s.opts) ~= "table" then return end
-for _, name in ipairs(s.opts.ensure_installed or {}) do io.write(name, "\n") end' -c qa 2>/dev/null \
-        | grep -E '^[a-z0-9][a-z0-9._-]*$' || true
+    _bounded 60 "$nvim_bin" -u NONE --headless -c 'lua
+local path = vim.fn.stdpath("config") .. "/lua/plugins/mason.lua"
+local ok, spec = pcall(dofile, path)
+if not ok or type(spec) ~= "table" then return end
+for _, entry in ipairs(spec) do
+    local opts = type(entry) == "table" and entry.opts or nil
+    if type(opts) == "table" and type(opts.ensure_installed) == "table" then
+        for _, name in ipairs(opts.ensure_installed) do io.write(name, "\n") end
+    end
+end' -c qa 2>/dev/null
 }
 
 # mason_report — say which configured LSP/DAP/linter packages Mason has not
@@ -894,12 +899,19 @@ setup_neovim() {
         return 0
     fi
 
-    # lazy.nvim installs/updates every pinned plugin without opening the UI.
-    info "syncing Neovim plugins (headless Lazy sync)"
-    if _bounded 900 "$nvim_bin" --headless "+Lazy! sync" +qa >/dev/null 2>&1; then
-        ok "Neovim plugins synced"
+    # `Lazy install` fetches exactly what lazy-lock.json pins; `sync` would
+    # also git-update every plugin (slow, and unpinned changes mid-install).
+    # Updating stays the explicit `:Lazy sync`. --skip-deps promises no
+    # installs, so it keeps the audit only.
+    if $SKIP_DEPS; then
+        info "skipping the plugin sync (--skip-deps); auditing Mason only"
     else
-        warn "Neovim plugin sync failed or timed out; run :Lazy sync inside nvim"
+        info "installing pinned Neovim plugins (headless Lazy install)"
+        if _bounded 900 "$nvim_bin" --headless "+Lazy! install" +qa >/dev/null 2>&1; then
+            ok "Neovim plugins installed"
+        else
+            warn "Neovim plugin install failed or timed out; run :Lazy install inside nvim"
+        fi
     fi
 
     count="$(nvim_plugin_count)"
