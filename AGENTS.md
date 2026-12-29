@@ -183,10 +183,11 @@ rather than quietly stowing nothing.
 
 ### Installer UI
 
-The UI is on by default: a bare `./bootstrap.sh` opens it on a real terminal
-with Bash 5, and offers to install
-[DABT](https://github.com/DinosaursAreCute/DinosAmazingBashTui) once if it is
-missing. The UI is only the selector — packages, extras, and the plan —
+The UI is on by default: a bare `./bootstrap.sh` opens it on a real terminal,
+and offers to install Bash 5 and
+[DABT](https://github.com/DinosaursAreCute/DinosAmazingBashTui) once each if
+they are missing; declining falls back to the line flow. The UI is only the
+selector — packages, extras, and the plan —
 and it runs this same `bootstrap.sh --no-input --no-ui --only … --with …` in a
 PTY pane, so installs have one implementation. `--no-ui` is the only UI flag:
 it asks for the line flow. `--plan`, `--stow-only`, `--skip-deps`, `--no-input`

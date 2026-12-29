@@ -37,7 +37,6 @@ top-level directory.
 - `omp/.omp/agent/extensions/rtk.ts` -> `~/.omp/agent/extensions/rtk.ts` (RTK command rewrite; written by `rtk init`, refreshed on bootstrap/pull)
 - `omp/.omp/agent/extensions/acp/{index.js,agents.json}` -> `~/.omp/agent/extensions/acp/` (ACP provider bridge and its agent registry)
 - `pi/.pi/agent/extensions/rtk.ts` -> `~/.pi/agent/extensions/rtk.ts` (RTK command rewrite; the only tracked Pi config)
-- `pi-roam/.config/pi/server/default/models.json` -> `~/.config/pi/server/default/models.json` (**optional**: `--only pi-roam`; the same `console-ollama-cloud` provider OMP uses, plus a pinned Node 26.15.1 wrapper at `~/.local/bin/pi-roam` because Pi Roam is Node-only)
 - `omarchy/.config/hypr/` -> `~/.config/hypr` (Hyprland/Omarchy; **Arch-only, stow by hand** — not in `STOW_PACKAGES`)
 
 `omp` and `pi` share their target directory with app-managed state
@@ -61,10 +60,10 @@ Installs that touch more than the stowed files are opt-in: bootstrap asks once
 per applicable extra (default no) and never asks when stdin is not a terminal.
 
 The installer UI is the default: a bare `./bootstrap.sh` opens it on a terminal
-with Bash 5 and offers to install
-[DABT](https://github.com/DinosaursAreCute/DinosAmazingBashTui) once if it is
-missing. Without Bash 5 or a terminal it uses the line flow. The UI only picks
-packages and extras, then runs this same script in a pane.
+and offers to install Bash 5 and
+[DABT](https://github.com/DinosaursAreCute/DinosAmazingBashTui) once each if
+they are missing. No terminal, or declining those offers, uses the line flow.
+The UI only picks packages and extras, then runs this same script in a pane.
 
 ```bash
 ./bootstrap.sh                             # the installer UI (offers to install Bash 5 + DABT)

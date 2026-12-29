@@ -642,8 +642,7 @@ setup_zsh_shell() {
 
 # ── mise (runtime version manager) ──────────────────────────
 # The toolchain rows live in scripts/deps.sh next to the OS packages, so a
-# package's needs are one file to read. pi-roam installs its pinned Node itself
-# (mise install, never mise use -g), so it has no mise row.
+# package's needs are one file to read.
 setup_mise() {
     local tools=() tool
     while IFS= read -r tool; do
@@ -1134,12 +1133,6 @@ main() {
         setup_mise
         if selection_includes omp || selection_includes pi || extra_enabled claude; then
             install_rtk
-        fi
-
-        # pi-roam is an optional *package*: selecting it is the consent, so its
-        # pinned-Node installer runs here (skipped with the rest of install).
-        if selection_includes pi-roam; then
-            bash "$DOTFILES_REPO/pi-roam/install.sh"
         fi
 
         # Everything optional, decided in resolve_extras.

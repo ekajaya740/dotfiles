@@ -44,6 +44,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Removed
 
+- **`pi-roam` left the dotfiles.** Its config, pinned-Node installer, package
+  entry and `--only pi-roam` selection are gone; Pi Roam lives outside this
+  repo now. `OPTIONAL_PACKAGES` went with it, since nothing else was optional.
 - **Confusing bootstrap flags.** The UI is the default picker, so `--ui` is
   gone (drop it; `--no-ui` asks for the line flow). The `--harness`/`--editor`/
   `--shell` shortcuts and `--all` are gone too: the UI has group toggles, and

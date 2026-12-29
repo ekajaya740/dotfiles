@@ -23,7 +23,7 @@ cd "$REPO"
 # bootstrap.sh and sync-dotfiles.sh actually stow.
 # shellcheck source=scripts/packages.sh
 source "$REPO/scripts/packages.sh"
-STOW_PACKAGES=("${ALL_PACKAGES[@]}" "${OPTIONAL_PACKAGES[@]}")
+STOW_PACKAGES=("${ALL_PACKAGES[@]}")
 # The dependency manifest is data the installers read; check its shape here.
 # shellcheck source=scripts/deps.sh
 source "$REPO/scripts/deps.sh"

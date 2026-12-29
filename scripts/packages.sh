@@ -15,18 +15,13 @@
 # emits in this order so output is deterministic.
 ALL_PACKAGES=(nvim tmux zsh vim omp pi)
 
-# Packages that are never stowed by a default install: opt in with
-# `--only <name>` (or add it to a group). Kept separate so `--all` and the
-# full-install extras stay the same on machines that do not want them.
-OPTIONAL_PACKAGES=(pi-roam)
-
 # Packages whose target directory also holds app-managed state. These must be
 # stowed with --no-folding, or stow folds the whole directory into a single
 # symlink pointing into the repo and the app writes its state into git.
 #   omp:  ~/.omp holds agent/ (DBs, sessions), cache/, plugins/, logs/
 #   (pen was removed: Pen only ships on macOS and is unused here)
 #   pi:   ~/.pi/agent holds auth.json, sessions/ and npm/ (packages)
-STOW_NO_FOLDING=(omp pi pi-roam)
+STOW_NO_FOLDING=(omp pi)
 
 # Named groups: `--only harness` expands them, and the UI shows one toggle each.
 PACKAGE_GROUPS=(harness editor shell)
@@ -52,7 +47,6 @@ package_description() {
         zsh)     echo "shell + p10k" ;;
         omp)     echo "agent config" ;;
         pi)      echo "harness" ;;
-        pi-roam) echo "optional" ;;
         *)       echo "$1" ;;
     esac
 }
@@ -73,7 +67,7 @@ resolve_selection() {
         fi
 
         known=false
-        for p in "${ALL_PACKAGES[@]}" "${OPTIONAL_PACKAGES[@]}"; do
+        for p in "${ALL_PACKAGES[@]}"; do
             if [ "$tok" = "$p" ]; then known=true; fi
         done
         if [ "$known" = false ]; then
@@ -81,14 +75,13 @@ resolve_selection() {
             # ${arr[*]} honours the caller's IFS, which bootstrap.sh sets to
             # newline/tab; join explicitly so the lists read on one line.
             echo "  packages: $(IFS=' '; echo "${ALL_PACKAGES[*]}")" >&2
-            echo "  optional: $(IFS=' '; echo "${OPTIONAL_PACKAGES[*]}")" >&2
             echo "  groups:   $(IFS=' '; echo "${PACKAGE_GROUPS[*]}")" >&2
             return 1
         fi
         wanted+=("$tok")
     done
 
-    for p in "${ALL_PACKAGES[@]}" "${OPTIONAL_PACKAGES[@]}"; do
+    for p in "${ALL_PACKAGES[@]}"; do
         for w in "${wanted[@]}"; do
             if [ "$p" = "$w" ]; then
                 printf '%s\n' "$p"
@@ -107,9 +100,8 @@ selection_includes() {
     return 1
 }
 
-# selection_is_full — true when every default package is selected. Membership,
-# not length: opting into an OPTIONAL_PACKAGES entry must not turn a full
-# install into a partial one and drop its full-install-only steps.
+# selection_is_full — true when every package is selected. Membership, not
+# length, so a duplicate or reordered selection still counts as full.
 selection_is_full() {
     local pkg
     for pkg in "${ALL_PACKAGES[@]}"; do

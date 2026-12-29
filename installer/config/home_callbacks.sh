@@ -7,7 +7,7 @@
 _ui_init() {
     [ "${UI_READY:-0}" = 1 ] && return 0
 
-    UI_PKGS=("${ALL_PACKAGES[@]}" "${OPTIONAL_PACKAGES[@]}")
+    UI_PKGS=("${ALL_PACKAGES[@]}")
     UI_EXTRAS=("${EXTRA_NAMES[@]}")
     declare -gA PKG_ON=()
     declare -gA EX_ON=()
@@ -22,8 +22,6 @@ _ui_init() {
             [ -n "$pkg" ] && PKG_ON[$pkg]=1
         done <<< "$resolved"
     else
-        # Match the line default: ALL_PACKAGES only. OPTIONAL_PACKAGES
-        # (pi-roam) is opt-in, so its checkbox starts clear.
         for pkg in "${ALL_PACKAGES[@]}"; do PKG_ON[$pkg]=1; done
     fi
 
