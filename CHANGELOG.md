@@ -59,6 +59,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The UI's output pane follows the install.** `tui.exec` appends to the pane
+  but leaves the scroll offset at the top, so a run showed the first screen and
+  never appeared to progress. The run page now pins the pane to the newest
+  lines while the engine works (and for a few seconds after it exits, since the
+  framework resets the offset on completion).
 - **`--stow-only` installs `stow` when it is missing.** The stow phase used to
   abort on a host without GNU Stow even though nothing else was skipped.
 

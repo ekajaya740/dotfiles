@@ -12,6 +12,7 @@ run_visit() {
         return 0
     fi
     UI_ARMED=0
+    FOLLOW_LEFT=""
 
     tui.update lbl_status "starting bootstrap.sh…"
     : > "$UI_STATUS"
@@ -28,12 +29,44 @@ run_visit() {
     fi
     tui.exec "$cmd" out ctl
     tui.every 0.5 poll_done poll_done
+    tui.every 0.5 follow_tail follow_tail
+    return 0
+}
+
+# follow_tail — keep the Output pane on the newest lines while the engine runs.
+# DABT has no follow mode: tui.exec appends to the pane but leaves the offset
+# at 0, so the pane would show the first screen forever. This writes the same
+# offset its scrollbar writes and lets it render. A finished run resets the
+# offset to the top, so the follow keeps ticking a few seconds past the exit
+# and then stops, leaving the user free to scroll.
+follow_tail() {
+    declare -F _tui_scroll.apply >/dev/null 2>&1 || return 0
+    if [ -n "${FOLLOW_LEFT:-}" ]; then
+        if [ "$FOLLOW_LEFT" -le 0 ]; then
+            tui.every.cancel follow_tail
+            return 0
+        fi
+        FOLLOW_LEFT=$((FOLLOW_LEFT - 1))
+    fi
+    local pane=out voff total rows want
+    # scroll-mode, vertical offset, horizontal offset, line count, widest line
+    read -r _ voff _ total _ < <(tui.get.scroll "$pane") || return 0
+    tui.pane_size "$pane" || return 0
+    rows=$TUI_PANE_ROWS
+    [ "$total" -gt "$rows" ] || return 0
+    want=$((total - rows))
+    [ "$voff" = "$want" ] && return 0
+    _TUI_P_SOFF_V[$pane]=$want
+    _tui_scroll.apply "$pane"
     return 0
 }
 
 poll_done() {
     [ -s "$UI_STATUS" ] || return 0
     tui.every.cancel poll_done
+    # Keep pointing at the newest lines for ~10 more seconds: the framework
+    # resets the pane's offset when the process finishes.
+    FOLLOW_LEFT=20
 
     local rc
     rc="$(<"$UI_STATUS")"
