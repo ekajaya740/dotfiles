@@ -6,21 +6,22 @@ Models:
 # thinking-level. The bare opencode/* retry fallback inherits the failing
 # role's selector.
 modelRoles:
-  default: console-ollama-cloud/deepseek-v4.1-flash:auto
+  default: console-ollama-cloud/deepseek-v4.1-flash:high
   smol: console-ollama-cloud/deepseek-v4.1-flash:low
   tiny: console-ollama-cloud/deepseek-v4.1-flash:off
   plan: console-ollama-cloud/deepseek-v4.1-flash:high
   commit: console-ollama-cloud/deepseek-v4.1-flash:low
-  slow: console-ollama-cloud/deepseek-v4.1-flash:max
-  task: console-ollama-cloud/deepseek-v4.1-flash:auto
+  slow: console-ollama-cloud/deepseek-v4.1-flash:high
+  task: console-ollama-cloud/deepseek-v4.1-flash:high
   advisor: console-ollama-cloud/deepseek-v4.1-flash:high
   vision: console-ollama-cloud/deepseek-v4.1-flash:low
   judge: openrouter/liquid/d1.3-ultra
-defaultThinkingLevel: auto
+defaultThinkingLevel: high
 providers:
-  # DeepSeek's top effort is max; the default xhigh ceiling would keep auto at
-  # low/high and never let it pick max.
-  autoThinkingMaxEffort: max
+  # The workhorse roles are pinned at high. DeepSeek's max is deliberately not
+  # used: it costs more per turn for no quality gain the roles need, so the
+  # auto ceiling and the newly-seeded default level stop at high too.
+  autoThinkingMaxEffort: high
 steeringMode: one-at-a-time
 followUpMode: one-at-a-time
 interruptMode: immediate

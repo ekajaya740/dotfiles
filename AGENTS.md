@@ -472,13 +472,13 @@ as `<provider>/<model-id>`; ids are flat on the wire.
 
 | Role | Model | Reasoning | Purpose |
 |------|-------|-----------|---------|
-| default | `console-ollama-cloud/deepseek-v4.1-flash` | `auto` | Primary agent |
+| default | `console-ollama-cloud/deepseek-v4.1-flash` | `high` | Primary agent |
 | smol | `console-ollama-cloud/deepseek-v4.1-flash` | `low` | Quick/light tasks |
 | tiny | `console-ollama-cloud/deepseek-v4.1-flash` | `off` | Smallest/cheapest jobs |
 | plan | `console-ollama-cloud/deepseek-v4.1-flash` | `high` | Planning & architecture |
 | commit | `console-ollama-cloud/deepseek-v4.1-flash` | `low` | Commit generation |
-| slow | `console-ollama-cloud/deepseek-v4.1-flash` | `max` | Deep reasoning |
-| task | `console-ollama-cloud/deepseek-v4.1-flash` | `auto` | Subagent dispatch |
+| slow | `console-ollama-cloud/deepseek-v4.1-flash` | `high` | Deep reasoning |
+| task | `console-ollama-cloud/deepseek-v4.1-flash` | `high` | Subagent dispatch |
 | advisor | `console-ollama-cloud/deepseek-v4.1-flash` | `high` | Advice / review |
 | vision | `console-ollama-cloud/deepseek-v4.1-flash` | `low` | Image-capable fallback |
 | judge | `openrouter/liquid/d1.3-ultra` | — | Typed decisions (eval judge, TTSR, find) |
@@ -488,16 +488,17 @@ as `<provider>/<model-id>`; ids are flat on the wire.
 suppresses reasoning, and `auto` lets omp pick the effort per prompt. That
 gives the nine chat roles five selectors rather than one unique level each,
 so the table assigns them by purpose. Each role's `modelRoles` selector
-carries its tier as a `:auto`/`:off`/`:low`/`:high`/`:max` suffix. `default`
-and `task` use `auto`; `defaultThinkingLevel: auto` in
-`omp/.omp/agent/config.yml` makes new sessions start on auto and unpinned
-models inherit it. The bundled `task` worker already defaults to `auto`, and
-the classifier reads the delegated assignment or its `solutionSpace` per
-spawn. A role suffix outranks a bundled agent's own `thinking-level`, so
-`smol`'s `low` applies to `scout`/`sonic`, while `task`'s `auto` agrees with
-the bundled task worker's default. The default `xhigh` auto ceiling would
-keep DeepSeek's auto at `low`/`high`, so
-`providers.autoThinkingMaxEffort: max` lets the classifier reach `max`. The
+carries its tier as a `:auto`/`:off`/`:low`/`:high`/`:max` suffix. The
+workhorse roles (`default`, `task`, `slow`) are pinned at `high`, and
+`defaultThinkingLevel: high` in `omp/.omp/agent/config.yml` makes new
+sessions start there. `max` is deliberately unused: the four cheap roles
+(`smol`, `tiny`, `commit`, `vision`) stay at `low`/`off` because titles,
+commit messages and metadata are not conversations, and paying `max` on the
+workhorse roles bought no quality the roles needed. A role suffix outranks a
+bundled agent's own `thinking-level`, so `smol`'s `low` applies to
+`scout`/`sonic` and `task`'s `high` outranks the bundled worker's default.
+`providers.autoThinkingMaxEffort: high` caps the classifier at the same
+level, so `auto` on an unpinned model cannot climb to `max`. The
 bare `opencode/*` retry fallback inherits the failing role's selector, so
 OpenCode Go runs at the same effort as the role that failed; the `judge`
 chain still falls back to `opencode/jev-1.14`. `judge` is the
