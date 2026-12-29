@@ -24,7 +24,6 @@ ADOPT=false
 PLAN=false
 ASSUME_YES=false
 NO_INPUT=false
-UI=false
 NO_UI=false
 WITH_EXTRAS=()
 WITHOUT_EXTRAS=()
@@ -32,7 +31,6 @@ WITHOUT_EXTRAS=()
 # Package selection. Collected here as raw tokens because packages.sh is only
 # available once the repo is in place; resolve_selection() runs after ensure_repo.
 SELECTION=()
-SELECT_ALL=false
 
 # Each arm consumes exactly the arguments it needs; the loop must not also shift,
 # or a single flag would run the body off the end of argv and die under set -u.
@@ -40,13 +38,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --skip-deps) SKIP_DEPS=true; shift ;;
         --stow-only) STOW_ONLY=true; shift ;;
-        --sync-only)
-            warn "--sync-only is now --stow-only; using --stow-only"
-            STOW_ONLY=true
-            shift
-            ;;
-        --plan|--dry-run) PLAN=true; shift ;;
-        --ui) UI=true; shift ;;
+        --plan) PLAN=true; shift ;;
         --no-ui) NO_UI=true; shift ;;
         --yes|-y) ASSUME_YES=true; shift ;;
         --no-input) NO_INPUT=true; shift ;;
@@ -62,7 +54,7 @@ while [[ $# -gt 0 ]]; do
             for _e in ${_without[@]+"${_without[@]}"}; do [[ -n "$_e" ]] && WITHOUT_EXTRAS+=("$_e"); done
             shift 2
             ;;
-        --adopt|-f|--force) ADOPT=true; shift ;;
+        --adopt) ADOPT=true; shift ;;
         --only)
             [[ -n "${2:-}" ]] || { err "--only needs a value, e.g. --only omp,pi"; exit 1; }
             # Split on commas and whitespace so both --only a,b and --only "a b" work.
@@ -70,32 +62,24 @@ while [[ $# -gt 0 ]]; do
             for _p in ${_only[@]+"${_only[@]}"}; do [[ -n "$_p" ]] && SELECTION+=("$_p"); done
             shift 2
             ;;
-        --harness|--editor|--shell) SELECTION+=("${1#--}"); shift ;;
-        --all) SELECT_ALL=true; shift ;;
         --help|-h)
             echo "Usage: bootstrap.sh [options]"
             echo ""
-            echo "  --skip-deps    Skip package and toolchain installs (stow and checks only)"
-            echo "  --stow-only    Only restow symlinks, skip everything else"
+            echo "  (no flag)      Open the installer UI and pick packages and extras."
+            echo "                 Needs Bash 5 + DABT on a terminal; missing pieces"
+            echo "                 are offered once."
+            echo "  --no-ui        Skip the UI and run the line flow"
             echo "  --plan         Print the phases and extras it would run, change nothing"
+            echo "  --stow-only    Only restow symlinks, skip everything else"
+            echo "  --skip-deps    Skip package and toolchain installs (stow and checks only)"
             echo "  --adopt        Replace conflicting files with the repo's versions"
-            echo "  --ui           Open the installer UI (needs Bash 5 + DABT)"
-            echo "  --no-ui        Never open the UI; use the line flow"
-            echo "  (no flag)      UI on a terminal with Bash 5 (default); DABT is"
-            echo "                 offered once if missing. --no-input, --yes,"
-            echo "                 --plan, --stow-only and --skip-deps stay on the"
-            echo "                 line flow"
             echo ""
-            echo "Package selection (default: all packages):"
-            echo "  --only LIST    Stow only these, comma-separated"
-            echo "                 e.g. --only omp,pi"
-            echo "  --harness      Shortcut for the agent harness configs"
-            echo "                 (omp pi)"
-            echo "  --editor       Shortcut for nvim vim"
-            echo "  --shell        Shortcut for zsh tmux"
-            echo "  --all          Stow every package (the default)"
+            echo "Scripted runs. The UI itself calls this form, and these flags never"
+            echo "open it:"
+            echo "  --only LIST    Restow only these packages, comma-separated"
+            echo "                 e.g. --only omp,pi (the default is every package)"
             echo ""
-            echo "Optional extras (asked interactively; non-interactive defaults to off):"
+            echo "Optional extras (the UI asks; non-interactive defaults to off):"
             echo "  --with LIST    Enable extras: claude opendesign codebase-memory"
             echo "                 arduino zsh-stack lightpanda (or 'all')"
             echo "  --without LIST Disable extras even when applicable"
@@ -108,6 +92,30 @@ while [[ $# -gt 0 ]]; do
             echo "Available packages and groups are defined in scripts/packages.sh;"
             echo "extras in scripts/extras.sh."
             exit 0
+            ;;
+        --ui)
+            err "--ui is gone: the UI is the default; --no-ui gives the line flow"
+            exit 1
+            ;;
+        --harness|--editor|--shell)
+            err "$1 is gone: the UI toggles groups; scripted runs use --only"
+            exit 1
+            ;;
+        --all)
+            err "--all is gone: every package is already the default"
+            exit 1
+            ;;
+        --sync-only)
+            err "--sync-only is now --stow-only"
+            exit 1
+            ;;
+        --dry-run)
+            err "--dry-run is now --plan"
+            exit 1
+            ;;
+        -f|--force)
+            err "$1 is gone: use --adopt to replace conflicting files"
+            exit 1
             ;;
         *) err "unknown flag: $1"; exit 1 ;;
     esac
@@ -321,10 +329,10 @@ ensure_stow() {
     install_packages stow
 }
 
-# Which packages this run should touch. Empty SELECTION (and --all) means every
+# Which packages this run should touch. Empty SELECTION means every
 # package; otherwise resolve_selection validates the names and expands groups.
 resolve_packages() {
-    if $SELECT_ALL || [[ ${#SELECTION[@]} -eq 0 ]]; then
+    if [[ ${#SELECTION[@]} -eq 0 ]]; then
         STOW_SELECTION=("${ALL_PACKAGES[@]}")
         return 0
     fi
@@ -990,19 +998,10 @@ for f in ['omp/.omp/agent/config.yml', 'omp/.omp/agent/models.yml']:
 # ── installer UI ────────────────────────────────────────────
 # The UI is a DABT app (installer/) that collects the selection and runs this
 # same script with explicit flags, so there is one implementation of installs.
-# Auto mode is the bare `./bootstrap.sh`: UI when it is possible, interactive
-# and not asked to do a one-shot line-only job.
+# The UI is the default picker: a bare `./bootstrap.sh` on a terminal opens it.
+# Flags never override the non-interactive contract: --no-input and --yes
+# promise the run does not wait for a human, so they stay on the line flow.
 ui_requested() {
-    # Explicit --ui still has to keep the non-interactive contract intact.
-    if $UI; then
-        if $STOW_ONLY || $SKIP_DEPS || $PLAN || $NO_INPUT; then
-            err "--ui cannot combine with --plan, --stow-only, --skip-deps, or --no-input"
-            exit 1
-        fi
-        return 0
-    fi
-    # Auto mode never overrides a decision the caller already made: --no-input
-    # and --yes promise the run does not wait for a human, so they stay line-only.
     if $NO_UI || $STOW_ONLY || $SKIP_DEPS || $PLAN || $NO_INPUT || $ASSUME_YES; then
         return 1
     fi
@@ -1022,13 +1021,13 @@ ensure_bash5() {
     # Homebrew is the only macOS path, and it is not installed silently here:
     # the UI is optional, so a missing brew is a message, not a side effect.
     if [[ "$PLATFORM" == macos ]] && ! has_cmd brew; then
-        err "bash 5 is required for the UI and Homebrew is not installed; run 'brew install bash' or use --no-ui"
+        err "the installer UI needs Bash 5 and Homebrew is not installed; run 'brew install bash' or ./bootstrap.sh --no-ui"
         return 1
     fi
     case $PLATFORM in
         macos|arch|debian) ;;
         *)
-            err "bash 5 is required for the UI; no package manager mapping for $PLATFORM. Use --no-ui"
+            err "the installer UI needs Bash 5; no package manager mapping for $PLATFORM. Use ./bootstrap.sh --no-ui"
             return 1
             ;;
     esac
@@ -1044,11 +1043,11 @@ ensure_bash5() {
             printf '%s\n' "$bash5"
             return 0
         fi
-        err "bash 5 is still missing after the install attempt; install it by hand, then rerun --ui"
+        err "bash 5 is still missing after the install attempt; install it by hand and rerun"
         return 1
     fi
 
-    err "bash 5 is required for the UI (macOS: brew install bash), then rerun --ui"
+    err "the installer UI needs Bash 5 (macOS: brew install bash); then rerun, or use --no-ui"
     return 1
 }
 
@@ -1069,7 +1068,6 @@ ensure_dabt() {
 }
 
 # launch_ui — start the app, or return 1 so main can fall back to the line flow.
-# Only an explicit --ui makes a failed start fatal, and main owns that decision.
 launch_ui() {
     local bash5 root
     bash5="$(find_bash5)" || bash5="$(ensure_bash5)" || return 1
@@ -1085,8 +1083,13 @@ launch_ui() {
     export DOTFILES_PREWITH="$prewith"
     export DOTFILES_PREWITHOUT="$prewithout"
     $ADOPT && export DOTFILES_UI_ADOPT=1
+    local app="$DOTFILES_REPO/installer/dotfiles-tui.sh"
+    # exec, so quitting the UI ends the run instead of falling into the line
+    # flow; check the path first because a failed exec kills the shell and the
+    # fallback would never run.
+    [[ -r "$app" ]] || { err "installer UI app missing: $app"; return 1; }
     info "starting the installer UI (bash: $bash5)"
-    exec "$bash5" "$DOTFILES_REPO/installer/dotfiles-tui.sh" || return 1
+    exec "$bash5" "$app"
 }
 
 # ── main ────────────────────────────────────────────────────
@@ -1102,11 +1105,8 @@ main() {
     load_packages
     resolve_packages
 
-    if ui_requested; then
-        if ! launch_ui; then
-            $UI && exit 1
-            warn "installer UI did not start — continuing with the line flow"
-        fi
+    if ui_requested && ! launch_ui; then
+        warn "installer UI did not start — continuing with the line flow"
     fi
 
     resolve_extras
@@ -1195,9 +1195,9 @@ main() {
           security add-generic-password -U -a "$USER" -s OPENCODE_API_KEY -w
         zsh/.zsh-keychain-env fills only what the other sources left empty.
 
-      • The installer UI needs Bash 5 and DABT:
-          bash ~/dotfiles/bootstrap.sh --ui
-        `--no-ui` keeps this line flow; `--plan` previews a run.
+      • The installer UI needs Bash 5 and DABT; plain `./bootstrap.sh` opens
+        it and picks packages and extras. `--no-ui` keeps this line flow;
+        `--plan` previews a run.
 
     See ~/dotfiles/AGENTS.md for more details.
     ─────────────────────────────────────────────

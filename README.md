@@ -46,13 +46,13 @@ top-level directory.
 
 ### Stowing a subset
 
-`bootstrap.sh` and `sync-dotfiles.sh` accept the same selection flags, so a
-fresh machine can take just the harness configs:
+`bootstrap.sh` and `sync-dotfiles.sh` both take `--only`, and the UI is how you
+pick interactively. A fresh machine can take just the harness configs:
 
 ```bash
-./bootstrap.sh --harness --skip-deps --stow-only   # harness configs only
-./bootstrap.sh --only omp,pi                       # arbitrary subset
-./sync-dotfiles.sh --stow-only --harness           # daily sync, harness only
+./bootstrap.sh --only omp,pi --skip-deps --stow-only   # harness configs only
+./bootstrap.sh --only harness --stow-only              # group name works too
+./sync-dotfiles.sh --stow-only --harness               # daily sync, harness only
 ```
 
 ### Optional extras
@@ -67,8 +67,8 @@ missing. Without Bash 5 or a terminal it uses the line flow. The UI only picks
 packages and extras, then runs this same script in a pane.
 
 ```bash
-./bootstrap.sh --ui                        # force the UI (offers to install Bash 5 + DABT)
-./bootstrap.sh --no-ui                     # force the line flow
+./bootstrap.sh                             # the installer UI (offers to install Bash 5 + DABT)
+./bootstrap.sh --no-ui                     # the line flow instead
 ./bootstrap.sh --plan                      # show packages, extras, phases; change nothing
 ./bootstrap.sh --with claude,arduino       # enable specific extras
 ./bootstrap.sh --yes                       # accept every applicable extra
@@ -130,7 +130,7 @@ restate the list here — `./bootstrap.sh --plan` prints what this host would
 install, and the category table is in
 [AGENTS.md](./AGENTS.md#installer-ui).
 
-- The installer UI additionally needs Bash 5 and DABT; `--ui` offers both, and the line flow never requires them.
+- The installer UI additionally needs Bash 5 and DABT; it offers both, and the line flow never requires them.
 - `bun` (installed by mise) is required by oh-my-pi, which is not in the mise registry: `bun install -g @oh-my-pi/pi-coding-agent`.
 - `tidy` (`rest.nvim` formatter) is not a manifest row; install it from your package manager.
 
@@ -190,8 +190,9 @@ bash bootstrap.sh
 ```
 
 To install only one package's config and dependencies, pass `--only`
-(e.g. `bash bootstrap.sh --only omp`), or use `--harness`, `--editor`, or
-`--shell`. See [AGENTS.md](./AGENTS.md#selecting-packages) for the exact scope.
+(e.g. `bash bootstrap.sh --only omp`); group names (`harness`, `editor`,
+`shell`) work there too. The UI is the interactive way to pick. See
+[AGENTS.md](./AGENTS.md#selecting-packages) for the exact scope.
 
 ### Manual install
 

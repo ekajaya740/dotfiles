@@ -5,9 +5,9 @@
 # installer/dotfiles-tui.sh (the app, finds DABT). Kept Bash 3.2-safe: the
 # whole point is to run before a Bash 5 exists.
 #
-# The UI is optional. bootstrap.sh launches it when it is asked for (--ui) or,
-# with no flags, when it is both possible and interactive; every failure here
-# is a reason to run the line flow, never a reason to abort.
+# The UI is the default. bootstrap.sh launches it on a terminal with Bash 5,
+# since it is both possible and interactive; every failure here is a reason to
+# run the line flow, never a reason to abort.
 # ─────────────────────────────────────────────────────────────
 
 DABT_REPO="https://github.com/DinosaursAreCute/DinosAmazingBashTui"

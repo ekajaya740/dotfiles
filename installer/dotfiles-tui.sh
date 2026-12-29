@@ -6,8 +6,8 @@
 # (`bootstrap.sh --no-input --no-ui …`) in a PTY pane, so there is one
 # implementation of installs and the line flow stays the fallback.
 #
-# Started by `bootstrap.sh --ui` (or automatically when the host has Bash 5 and
-# DABT). Runs directly too:
+# Started by a bare `bootstrap.sh` when the host has Bash 5 and DABT. Runs
+# directly too:
 #   TUI_ROOT=/path/to/DinosAmazingBashTui bash installer/dotfiles-tui.sh
 # ─────────────────────────────────────────────────────────────
 APP_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"

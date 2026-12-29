@@ -16,11 +16,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   opens a TUI on a terminal with Bash 5 and offers to install
   [DABT](https://github.com/DinosaursAreCute/DinosAmazingBashTui) once if it is
   missing. It shows package and extra checkboxes, the resolved plan, then the
-  install running in a PTY pane with Cancel and Save Output. `--ui` forces it
-  and offers to install Bash 5 or DABT when missing; `--no-ui` forces the line
-  flow; `--plan`,
-  `--stow-only`, `--skip-deps` and `--no-input` stay line-only, as do bare
-  `--no-input`/`--yes` runs. The UI only selects — it runs the normal
+  install running in a PTY pane with Cancel and Save Output. It offers to
+  install Bash 5 or DABT when missing; `--no-ui` is the only UI flag and asks
+  for the line flow. `--plan`, `--stow-only`, `--skip-deps`, `--no-input` and
+  `--yes` stay line-only. The UI only selects — it runs the normal
   `bootstrap.sh --no-input --no-ui` — so installs still have one
   implementation. On Debian and Arch it primes `sudo -v` in the pane first,
   because the engine's `require_sudo` refuses a non-cached credential.
@@ -42,6 +41,16 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   category, a trigger that names no package, or a missing platform. Package
   descriptions for the UI live in `scripts/packages.sh`. Optional packages
   (`pi-roam`) start unchecked, matching the line default.
+
+### Removed
+
+- **Confusing bootstrap flags.** The UI is the default picker, so `--ui` is
+  gone (drop it; `--no-ui` asks for the line flow). The `--harness`/`--editor`/
+  `--shell` shortcuts and `--all` are gone too: the UI has group toggles, and
+  `--only` accepts the same group names. `--sync-only` is only `--stow-only`,
+  `--dry-run` is only `--plan`, and `-f`/`--force` (an `--adopt` alias that read
+  like "force installs") is only `--adopt`. Each removed spelling fails with a
+  one-line pointer instead of being ignored.
 
 ### Fixed
 

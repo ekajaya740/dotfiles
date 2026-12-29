@@ -28,7 +28,7 @@ OPTIONAL_PACKAGES=(pi-roam)
 #   pi:   ~/.pi/agent holds auth.json, sessions/ and npm/ (packages)
 STOW_NO_FOLDING=(omp pi pi-roam)
 
-# Named groups for the --harness / --editor / --shell shortcuts.
+# Named groups: `--only harness` expands them, and the UI shows one toggle each.
 PACKAGE_GROUPS=(harness editor shell)
 
 group_packages() {

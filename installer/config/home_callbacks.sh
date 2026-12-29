@@ -122,9 +122,9 @@ update_plan() {
         lines+=("os: $(IFS=' '; echo "${sys[*]-}")")
         lines+=("mise: $(IFS=' '; echo "${mise[*]-}")")
         if [ "${nvim_sel:-0}" = 1 ]; then
-            lines+=("nvim: Lazy sync + Mason audit")
+            lines+=("nvim: Lazy install + Mason audit")
         fi
-        lines+=("repo → install → stow → machine → verify")
+        lines+=("repo→install→stow→machine→verify")
     fi
 
     tui.list.set lst_plan "${lines[@]}"
