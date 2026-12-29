@@ -16,7 +16,7 @@ _stow_info() { if declare -F info >/dev/null; then info "$*"; else echo "$*"; fi
 # STOW_ADOPT=1 replaces conflicting files; otherwise a conflict warns and skips
 # the package instead of aborting the run.
 stow_selection() {
-    local pkg flags out
+    local pkg flags out target="${STOW_TARGET:-$HOME}"
     _stow_info "stowing packages: $(IFS=' '; echo "$*")"
     [[ "${STOW_ADOPT:-0}" == "1" ]] && _stow_info "  --adopt mode: existing files will be replaced"
 
@@ -24,7 +24,7 @@ stow_selection() {
     # a subset would silently unlink packages the caller did not ask for.
     for pkg in "$@"; do
         if [[ -d "$DOTFILES_REPO/$pkg" ]]; then
-            stow -D "$pkg" 2>/dev/null || true
+            stow -D -t "$target" "$pkg" 2>/dev/null || true
         fi
     done
 
@@ -39,9 +39,9 @@ stow_selection() {
         done < <(stow_flags_for "$pkg")
 
         if [[ "${STOW_ADOPT:-0}" == "1" ]]; then
-            stow ${flags[@]+"${flags[@]}"} --adopt "$pkg" 2>&1 || _stow_warn "failed to stow $pkg"
+            stow ${flags[@]+"${flags[@]}"} -t "$target" --adopt "$pkg" 2>&1 || _stow_warn "failed to stow $pkg"
         else
-            out=$(stow ${flags[@]+"${flags[@]}"} "$pkg" 2>&1) && _stow_ok "stowed $pkg" || {
+            out=$(stow ${flags[@]+"${flags[@]}"} -t "$target" "$pkg" 2>&1) && _stow_ok "stowed $pkg" || {
                 _stow_warn "skipping $pkg — existing files conflict (use --adopt to replace)"
                 _stow_warn "  $out"
             }
