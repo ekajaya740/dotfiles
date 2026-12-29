@@ -1175,8 +1175,8 @@ main() {
       • Restart your shell or exec zsh:
           exec zsh
 
-      • Launch Neovim to auto-install plugins:
-          nvim +Lazy sync
+      • Neovim plugins are installed from lazy-lock.json. To update them:
+          nvim "+Lazy sync"
 
       • omp and pi were installed by this script (bun/mise). If an install
         phase was skipped, rerun without --skip-deps or --stow-only.
