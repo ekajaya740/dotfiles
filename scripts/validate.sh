@@ -23,7 +23,10 @@ cd "$REPO"
 # bootstrap.sh and sync-dotfiles.sh actually stow.
 # shellcheck source=scripts/packages.sh
 source "$REPO/scripts/packages.sh"
-STOW_PACKAGES=("${ALL_PACKAGES[@]}")
+STOW_PACKAGES=("${ALL_PACKAGES[@]}" "${OPTIONAL_PACKAGES[@]}")
+# The dependency manifest is data the installers read; check its shape here.
+# shellcheck source=scripts/deps.sh
+source "$REPO/scripts/deps.sh"
 
 failures=0
 note() { printf '\033[1;34m▸\033[0m %s\n' "$*"; }
@@ -45,6 +48,66 @@ if command -v shellcheck >/dev/null 2>&1; then
     fi
 else
     fail "shellcheck not installed"
+fi
+
+# ── 1b. Dependency manifest ──────────────────────────────────
+# scripts/deps.sh is the one list of what bootstrap installs. A typo there
+# either skips a package silently or installs the wrong one, so every row is
+# checked by value: known category, resolvable trigger, and a package name for
+# each of the three supported platforms.
+note "Dependency manifest"
+deps_bad=0
+while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    IFS='|' read -r dname dcat dtrigger _ <<< "$row"
+    if [ -z "$dname" ]; then
+        fail "dependency row with an empty name: $row"
+        deps_bad=$((deps_bad + 1))
+        continue
+    fi
+    case "$dcat" in
+        required|ui|system|mise) ;;
+        *) fail "dependency $dname: unknown category '$dcat'"
+           deps_bad=$((deps_bad + 1)); continue ;;
+    esac
+
+    IFS=',' read -r -a _triggers <<< "$dtrigger"
+    for t in "${_triggers[@]}"; do
+        case "$t" in
+            always|full|ui) ;;
+            *)
+                known=false
+                for p in "${STOW_PACKAGES[@]}"; do
+                    [ "$p" = "$t" ] && known=true
+                done
+                if [ "$known" != true ]; then
+                    fail "dependency $dname: trigger '$t' names no package"
+                    deps_bad=$((deps_bad + 1))
+                fi
+                ;;
+        esac
+    done
+
+    case "$dcat" in
+        required|system)
+            nf="$(awk -F'|' '{print NF}' <<< "$row")"
+            if [ "$nf" -ne 7 ]; then
+                fail "dependency $dname: expected 7 fields, got $nf"
+                deps_bad=$((deps_bad + 1))
+                continue
+            fi
+            for col in 4 5 6; do
+                pkgname="$(awk -F'|' -v c="$col" '{print $c}' <<< "$row")"
+                if [ -z "$pkgname" ]; then
+                    fail "dependency $dname: no package for column $col"
+                    deps_bad=$((deps_bad + 1))
+                fi
+            done
+            ;;
+    esac
+done < <(_deps_table)
+if [ "$deps_bad" -eq 0 ]; then
+    pass "dependency manifest is coherent"
 fi
 
 # ── 2. JSON ──────────────────────────────────────────────────

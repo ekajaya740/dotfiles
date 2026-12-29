@@ -37,6 +37,7 @@ top-level directory.
 - `omp/.omp/agent/extensions/rtk.ts` -> `~/.omp/agent/extensions/rtk.ts` (RTK command rewrite; written by `rtk init`, refreshed on bootstrap/pull)
 - `omp/.omp/agent/extensions/acp/{index.js,agents.json}` -> `~/.omp/agent/extensions/acp/` (ACP provider bridge and its agent registry)
 - `pi/.pi/agent/extensions/rtk.ts` -> `~/.pi/agent/extensions/rtk.ts` (RTK command rewrite; the only tracked Pi config)
+- `pi-roam/.config/pi/server/default/models.json` -> `~/.config/pi/server/default/models.json` (**optional**: `--only pi-roam`; the same `console-ollama-cloud` provider OMP uses, plus a pinned Node 26.15.1 wrapper at `~/.local/bin/pi-roam` because Pi Roam is Node-only)
 - `omarchy/.config/hypr/` -> `~/.config/hypr` (Hyprland/Omarchy; **Arch-only, stow by hand** — not in `STOW_PACKAGES`)
 
 `omp` and `pi` share their target directory with app-managed state
@@ -49,10 +50,44 @@ top-level directory.
 fresh machine can take just the harness configs:
 
 ```bash
-./bootstrap.sh --harness --skip-deps --sync-only   # harness configs only
+./bootstrap.sh --harness --skip-deps --stow-only   # harness configs only
 ./bootstrap.sh --only omp,pi                       # arbitrary subset
-./sync-dotfiles.sh --sync-only --harness           # daily sync, harness only
+./sync-dotfiles.sh --stow-only --harness           # daily sync, harness only
 ```
+
+### Optional extras
+
+Installs that touch more than the stowed files are opt-in: bootstrap asks once
+per applicable extra (default no) and never asks when stdin is not a terminal.
+
+The installer UI is the default: a bare `./bootstrap.sh` opens it on a terminal
+with Bash 5 and offers to install
+[DABT](https://github.com/DinosaursAreCute/DinosAmazingBashTui) once if it is
+missing. Without Bash 5 or a terminal it uses the line flow. The UI only picks
+packages and extras, then runs this same script in a pane.
+
+```bash
+./bootstrap.sh --ui                        # force the UI (offers to install Bash 5 + DABT)
+./bootstrap.sh --no-ui                     # force the line flow
+./bootstrap.sh --plan                      # show packages, extras, phases; change nothing
+./bootstrap.sh --with claude,arduino       # enable specific extras
+./bootstrap.sh --yes                       # accept every applicable extra
+./bootstrap.sh --no-input                  # never prompt (extras stay off)
+./bootstrap.sh --without zsh-stack         # force one off
+```
+
+| Extra | Runs when | Does |
+| --- | --- | --- |
+| `claude` | Claude Code is installed | `claude/install.sh` merge + `rtk init claude` |
+| `opendesign` | `omp` selected | MCP wrappers; server stays disabled |
+| `codebase-memory` | `omp` selected | `codebase-memory-mcp` npm package |
+| `arduino` | `nvim` selected | Arduino-Nvim toolchain |
+| `zsh-stack` | `zsh` selected | Oh My Zsh, login shell change, p10k |
+| `lightpanda` | full selection | Lightpanda headless browser |
+
+`rtk` is not an extra: it installs and refreshes whenever a harness is selected,
+because every harness hook shells out to it. Claude's hooks are initialized with
+the `claude` extra. Extras live in `scripts/extras.sh`.
 
 Groups (`harness`, `editor`, `shell`) and the package list live in
 `scripts/packages.sh`, shared by both scripts and the CI validator. Selecting a
@@ -71,6 +106,9 @@ subset never unlinks the packages you left out.
 ### Repo tooling and CI
 
 - `scripts/packages.sh` -> the single source of truth for package lists, groups, and the `--no-folding` rule; sourced by both installers and the validator
+- `scripts/deps.sh` -> the one dependency manifest (`name|category|trigger|brew|apt|pacman|probe`): `required` (every run), `ui` (Bash 5), `system` (per selected package), `mise` (toolchain); read by the installers, the UI, and the validator
+- `scripts/ui.sh` -> finds a Bash 5 binary and DABT for the installer UI
+- `installer/` -> the DABT installer UI (`dotfiles-tui.sh` + `config/` pages); not stowed, not a package
 - `scripts/validate.sh` -> the check suite (ShellCheck, JSON, YAML, `stow --simulate`, changelog); run it locally with `make validate`
 - `scripts/release_dotfiles.py` -> tags the version at the top of `CHANGELOG.md`
 - `scripts/templates/` -> installer sources for the OpenDesign MCP wrappers and the `opendesign-headless` user unit; `bootstrap.sh` fills in the host's checkout and Node 24 paths, and leaves the MCP server disabled in `mcp.json`
@@ -80,31 +118,15 @@ subset never unlinks the packages you left out.
 
 ## Dependencies
 
-### Required
+`scripts/deps.sh` is the one manifest: OS packages and mise toolchains, with the
+Homebrew, apt and pacman name for each and the packages that need it. Do not
+restate the list here — `./bootstrap.sh --plan` prints what this host would
+install, and the category table is in
+[AGENTS.md](./AGENTS.md#installer-ui).
 
-- `git`, `stow`, `tmux`, `zsh`
-- `mise` (runtime version manager — installs `node`, `yarn`, `pnpm`, `bun`, `go`, `claude`, `make`, `neovim`, `vim`, `pi` automatically via `bootstrap.sh`)
-- `bun` (installed by mise; required by oh-my-pi)
-- `jq` and `tidy` (`rest.nvim` formatters)
-
-### Managed by mise (installed by `bootstrap.sh`)
-
-These are installed automatically via `mise use -g`:
-
-- `node` (LTS) — includes `npm`
-- `yarn` — used by some Neovim plugin installers
-- `pnpm` — package manager
-- `bun` — runtime and installer for oh-my-pi
-- `go` (1.26) — Go toolchain
-- `claude` — Claude Code CLI
-- `make` — required by `telescope-fzf-native`
-- `neovim` (stable) — editor
-- `vim` (latest) — editor
-- `pi` (latest) — Pi coding agent
-
-### Installed separately (not in mise registry)
-
-- **oh-my-pi (omp)** — installed via `bun install -g @oh-my-pi/pi-coding-agent` or the install script; not available in mise
+- The installer UI additionally needs Bash 5 and DABT; `--ui` offers both, and the line flow never requires them.
+- `bun` (installed by mise) is required by oh-my-pi, which is not in the mise registry: `bun install -g @oh-my-pi/pi-coding-agent`.
+- `tidy` (`rest.nvim` formatter) is not a manifest row; install it from your package manager.
 
 ### Recommended
 
@@ -114,8 +136,8 @@ These are installed automatically via `mise use -g`:
 - `chafa` (media preview tooling)
 - `arduino-cli`, `arduino-language-server`, `clangd` (Arduino-Nvim; on Arch: `sudo pacman -S arduino-cli arduino-language-server clang`)
 
-`bootstrap.sh` installs the Arduino tools on supported platforms; `--skip-deps`
-skips them. Configure the CLI once after installing it:
+`bootstrap.sh --with arduino` installs the Arduino tools on supported
+platforms. Configure the CLI once after installing it:
 
 ```bash
 arduino-cli config init

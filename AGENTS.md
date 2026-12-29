@@ -19,6 +19,9 @@ This document provides guidelines for AI agents and automation tools working wit
 ├── pi/.pi/agent/               → ~/.pi/agent (mcp.json, models.json, extensions/rtk.ts; --no-folding)
 ├── omarchy/.config/hypr/       → ~/.config/hypr (Hyprland/Omarchy; Arch-only, stow manually)
 ├── claude/.claude/             → ~/.claude (deployed by claude/install.sh, NOT stowed)
+├── installer/                  → the DABT installer UI (not stowed; started by bootstrap.sh)
+├── scripts/deps.sh             → the one manifest: required / system / mise / ui rows
+├── scripts/ui.sh               → Bash 5 + DABT discovery for the UI
 ├── LOCAL-CONFIG.md             → tracked note: what lives outside the repo, and how to promote it
 ├── local-config.example.md     → template for the per-host pointer (local-config.local, gitignored)
 ├── hypr-lua/omarchy4/          → no config; Omarchy 4 Lua port (not stowed)
@@ -73,6 +76,7 @@ alters what this repo *contains* must update the docs that describe it:
 | Change | Update |
 |--------|--------|
 | Package added/removed/renamed, or stow flags changed | `ALL_PACKAGES` / `STOW_NO_FOLDING` in **`scripts/packages.sh`** (the only place they live), plus the `AGENTS.md` tree + Config Categories and `README.md` Repository Layout |
+| A package's OS or mise dependencies change | the matching row in **`scripts/deps.sh`** (the only place they live) |
 | `modelRoles` in `omp/.omp/agent/config.yml` | the model table in the OMP section |
 | Config file path or filename | every section and layout listing that names it |
 | New harness / tool / section | a `##` section in `AGENTS.md` and a line in `README.md` |
@@ -93,6 +97,10 @@ a green local run means a green pipeline:
 It runs, fail-closed:
 
 1. **ShellCheck** on every tracked `*.sh` (`--severity=warning`).
+1b. **Dependency manifest** — every row of `scripts/deps.sh` has a known
+   category, triggers that name real packages, and a package name for macOS,
+   Debian and Arch. A row that misses a platform would skip the install
+   silently, so it fails closed.
 2. **JSON** parse of every tracked `*.json` / `*.json.template`.
 3. **YAML** parse of every tracked `*.yml` / `*.yaml` (workflows excluded).
 4. **Harness invariants** — the settings that make the cheap path cheap, asserted
@@ -151,9 +159,9 @@ If symlinks break or need refresh, prefer the scripts, which apply the correct
 
 ```bash
 cd ~/dotfiles
-./sync-dotfiles.sh --sync-only              # restow every package
-./sync-dotfiles.sh --sync-only --harness    # restow only the harness configs
-./sync-dotfiles.sh --sync-only --only omp,pi
+./sync-dotfiles.sh --stow-only              # restow every package
+./sync-dotfiles.sh --stow-only --harness    # restow only the harness configs
+./sync-dotfiles.sh --stow-only --only omp,pi
 ```
 
 By hand, the flags are on you — `omp` and `pi` must not be folded:
@@ -173,18 +181,65 @@ stow omarchy
 The names and groups come from `scripts/packages.sh`, so a typo fails loudly
 rather than quietly stowing nothing.
 
+### Installer UI
+
+The UI is on by default: a bare `./bootstrap.sh` opens it on a real terminal
+with Bash 5, and offers to install
+[DABT](https://github.com/DinosaursAreCute/DinosAmazingBashTui) once if it is
+missing. The UI is only the selector — packages, extras, and the plan —
+and it runs this same `bootstrap.sh --no-input --no-ui --only … --with …` in a
+PTY pane, so installs have one implementation. `--ui` forces it (offering to
+install Bash 5 or DABT when missing) and `--no-ui` forces the line flow.
+`--plan`, `--stow-only`, `--skip-deps` and `--no-input` are line-only and
+rejected with `--ui`; `--no-input` and `--yes` also keep the auto mode on the
+line flow, because both promise the run does not wait for a human.
+
+On Debian and Arch the run primes sudo inside the pane (`sudo -v`) before
+starting the engine: `install_packages` uses `sudo -n true`, which refuses a
+non-cached credential, and the prompt cannot surface outside the PTY. The
+password is typed into the process pane's stdin line. macOS uses brew and skips
+the step.
+
+The plan the UI shows comes from `scripts/deps.sh`, `scripts/packages.sh` and
+`scripts/extras.sh` — the same files the engine reads, so the UI cannot offer a
+package the installer does not know. `installer/config/*.xml` is structure,
+`*_callbacks.sh` is logic, `theme.css` is appearance; `tui.start_cached`
+pre-warms every page at startup, so a page with side effects must gate its
+`on_visit` (the run page uses `UI_ARMED`, set only by Install).
+
+Dependencies are one manifest, `scripts/deps.sh`, one row per item:
+`name|category|trigger|brew|apt|pacman|probe`.
+
+| Category | When it installs | Example |
+|---|---|---|
+| `required` | every normal run, whatever the selection | `git`, `curl`, `stow` |
+| `ui` | only when the UI has to be installed | `bash` |
+| `system` | the selected stow packages need it | `rg` for `nvim`, `fd` for `zsh` |
+| `mise` | the selected packages need a toolchain entry | `node@lts`, `bun@1.4.5` |
+
+`--stow-only` skips installs but still installs `stow` itself (`ensure_stow`),
+because the stow phase cannot run without it. Extras stay in
+`scripts/extras.sh`: they are consent-gated functions, not package rows.
+
 ```bash
-./bootstrap.sh --harness --skip-deps --sync-only   # relink harness configs only
+./bootstrap.sh --harness --skip-deps --stow-only   # relink harness configs only
 ./bootstrap.sh --only omp,pi                       # arbitrary subset
 ./bootstrap.sh --editor --shell                    # nvim vim zsh tmux
 ./bootstrap.sh --all                               # the default
+./bootstrap.sh --plan                              # print phases + extras, change nothing
 ```
 
 Groups: `harness` (`omp pi`), `editor` (`nvim vim`),
-`shell` (`zsh tmux`). `--sync-only` skips toolchain setup (mise, oh-my-zsh,
-default login shell, p10k) and only restows; `--skip-deps` additionally
-skips system packages.
+`shell` (`zsh tmux`). `--stow-only` restows and stops (no toolchains, no
+machine config, no checks); `--skip-deps` additionally skips package and
+toolchain installs but still runs the post-stow checks.
 `--only` and a group flag may be combined, and duplicates are collapsed.
+
+Optional installs are extras (`scripts/extras.sh`), never implicit: bootstrap
+asks once per applicable one, `--with`/`--without` decide without a prompt,
+`--yes` accepts all, `--no-input` leaves them off. rtk is not an extra — it is
+installed and refreshed for every selected harness; Claude's rtk hooks ship
+with the `claude` extra.
 
 Note that `--only` narrows the **unstow** pass too, so selecting a subset never
 unlinks the packages you left out. Every install step is scoped to the
@@ -194,14 +249,16 @@ selection, not just stowing:
   `vim` → ripgrep/fzf/jq, `tmux` → tmux;
 - mise tools: `omp` → node+bun, `pi` → node+pi, `nvim` → node+go+make+neovim,
   `vim` → node+go+vim; `zsh` installs the mise binary for its activation line;
-- per-package extras: OpenDesign wrappers and `codebase-memory-mcp` (`omp`),
-  RTK install and harness refresh (`omp`/`pi` only, selected agents), Arduino
-  (`nvim`), Oh My Zsh, default login shell and powerlevel10k (`zsh`).
+- rtk: installed and refreshed for every selected harness (`omp`/`pi`), never
+  optional — the harness hooks shell out to it;
+- extras (opt-in, `scripts/extras.sh`): OpenDesign wrappers and
+  `codebase-memory-mcp` (`omp`), Claude deploy + `rtk init claude` (when Claude
+  Code is installed), Arduino (`nvim`), Oh My Zsh + login shell + p10k
+  (`zsh`), Lightpanda (full selection).
 
-A full selection keeps the complete toolchain, Claude Code deployment, and
-Lightpanda, and refreshes RTK for every installed harness. `--only omp` installs
-only omp's chain and stows only `omp`; `sync-dotfiles.sh` applies the same
-selection to the Claude merge and RTK refresh.
+`--only omp` installs only omp's chain, stows only `omp`, and asks about the
+applicable extras. `sync-dotfiles.sh` never deploys Claude: that merge is an
+extra, so a pull cannot rewrite config nobody asked it to touch.
 
 ## CI and Releases
 

@@ -8,6 +8,72 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.21.0] - 2026-12-29
+
+### Added
+
+- **Installer UI on DABT.** The UI is the default: a bare `./bootstrap.sh`
+  opens a TUI on a terminal with Bash 5 and offers to install
+  [DABT](https://github.com/DinosaursAreCute/DinosAmazingBashTui) once if it is
+  missing. It shows package and extra checkboxes, the resolved plan, then the
+  install running in a PTY pane with Cancel and Save Output. `--ui` forces it
+  and offers to install Bash 5 or DABT when missing; `--no-ui` forces the line
+  flow; `--plan`,
+  `--stow-only`, `--skip-deps` and `--no-input` stay line-only, as do bare
+  `--no-input`/`--yes` runs. The UI only selects — it runs the normal
+  `bootstrap.sh --no-input --no-ui` — so installs still have one
+  implementation. On Debian and Arch it primes `sudo -v` in the pane first,
+  because the engine's `require_sudo` refuses a non-cached credential.
+- **One dependency manifest: `scripts/deps.sh`.** Every OS package and mise
+  toolchain entry is a row with a category (`required`, `ui`, `system`, `mise`),
+  a trigger naming the packages that need it, and the package name for
+  Homebrew, apt and pacman. `selection_system_deps` and the mise list are gone from
+  `bootstrap.sh`, and `scripts/validate.sh` fails when a row has an unknown
+  category, a trigger that names no package, or a missing platform. Package
+  descriptions for the UI live in `scripts/packages.sh`. Optional packages
+  (`pi-roam`) start unchecked, matching the line default.
+
+### Fixed
+
+- **`--stow-only` installs `stow` when it is missing.** The stow phase used to
+  abort on a host without GNU Stow even though nothing else was skipped.
+
+## [1.20.0] - 2026-12-29
+
+### Changed
+
+- **Bootstrap runs named phases.** `main` is `repo → install → stow → machine →
+  verify`, each announced by a `phase` line; the ad-hoc `4a/4b/4c`, `8`, `9`
+  numbering is gone.
+- **Optional installs are consent-gated extras.** OpenDesign, codebase-memory,
+  Arduino, the zsh stack (Oh My Zsh, login shell, p10k), Lightpanda, and Claude
+  deploy no longer run implicitly. Bootstrap asks once per applicable extra
+  (default no), `--with`/`--without` decide silently, `--yes` accepts all,
+  `--no-input` leaves them off, and `--plan` prints the outcome without
+  changing anything. Definitions live in `scripts/extras.sh`.
+- **Claude gets RTK with its deploy.** The `claude` extra runs
+  `claude/install.sh` and then `rtk init claude`; an unselected Claude install
+  is never touched. RTK itself stays core: it installs and refreshes for every
+  selected harness.
+- **`--sync-only` is now `--stow-only`.** The old flag still works with a
+  warning. `--stow-only` restows and stops; `--skip-deps` skips installs but
+  keeps the post-stow checks.
+- **One stow implementation.** `scripts/stow.sh` owns unstow/stow for both
+  bootstrap and `sync-dotfiles.sh`; sync no longer deploys Claude as a side
+  effect of a pull.
+
+## [1.19.0] - 2026-12-29
+
+### Added
+
+- **Pi Roam as an optional package (`--only pi-roam`).** Stows
+  `~/.config/pi/server/default/models.json` with the same provider omp uses
+  (`console-ollama-cloud`, `$OPENCODE_API_KEY`), installs
+  `@earendil-works/pi-roam` with a pinned Node 26.15.1 from mise, and writes
+  `~/.local/bin/pi-roam` as a wrapper. Pi Roam is Node-only (it rejects Bun and
+  any Node below 26.15.1), so the wrapper names the Node binary instead of
+  relying on PATH. Never part of `--all`.
+
 ## [1.18.1] - 2026-12-24
 
 ### Fixed

@@ -19,8 +19,15 @@ err()   { printf "\033[1;31m[ERR]\033[0m  %s\n" "$*" >&2; }
 has_cmd() { command -v "$1" &>/dev/null; }
 
 SKIP_DEPS=false
-SYNC_ONLY=false
+STOW_ONLY=false
 ADOPT=false
+PLAN=false
+ASSUME_YES=false
+NO_INPUT=false
+UI=false
+NO_UI=false
+WITH_EXTRAS=()
+WITHOUT_EXTRAS=()
 
 # Package selection. Collected here as raw tokens because packages.sh is only
 # available once the repo is in place; resolve_selection() runs after ensure_repo.
@@ -32,7 +39,29 @@ SELECT_ALL=false
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --skip-deps) SKIP_DEPS=true; shift ;;
-        --sync-only) SYNC_ONLY=true; shift ;;
+        --stow-only) STOW_ONLY=true; shift ;;
+        --sync-only)
+            warn "--sync-only is now --stow-only; using --stow-only"
+            STOW_ONLY=true
+            shift
+            ;;
+        --plan|--dry-run) PLAN=true; shift ;;
+        --ui) UI=true; shift ;;
+        --no-ui) NO_UI=true; shift ;;
+        --yes|-y) ASSUME_YES=true; shift ;;
+        --no-input) NO_INPUT=true; shift ;;
+        --with)
+            [[ -n "${2:-}" ]] || { err "--with needs a value, e.g. --with claude,arduino"; exit 1; }
+            IFS=', ' read -r -a _with <<< "$2"
+            for _e in ${_with[@]+"${_with[@]}"}; do [[ -n "$_e" ]] && WITH_EXTRAS+=("$_e"); done
+            shift 2
+            ;;
+        --without)
+            [[ -n "${2:-}" ]] || { err "--without needs a value, e.g. --without zsh-stack"; exit 1; }
+            IFS=', ' read -r -a _without <<< "$2"
+            for _e in ${_without[@]+"${_without[@]}"}; do [[ -n "$_e" ]] && WITHOUT_EXTRAS+=("$_e"); done
+            shift 2
+            ;;
         --adopt|-f|--force) ADOPT=true; shift ;;
         --only)
             [[ -n "${2:-}" ]] || { err "--only needs a value, e.g. --only omp,pi"; exit 1; }
@@ -46,9 +75,16 @@ while [[ $# -gt 0 ]]; do
         --help|-h)
             echo "Usage: bootstrap.sh [options]"
             echo ""
-            echo "  --skip-deps    Skip installing system packages and tools (stow only)"
-            echo "  --sync-only    Only restow symlinks, skip everything else"
+            echo "  --skip-deps    Skip package and toolchain installs (stow and checks only)"
+            echo "  --stow-only    Only restow symlinks, skip everything else"
+            echo "  --plan         Print the phases and extras it would run, change nothing"
             echo "  --adopt        Replace conflicting files with the repo's versions"
+            echo "  --ui           Open the installer UI (needs Bash 5 + DABT)"
+            echo "  --no-ui        Never open the UI; use the line flow"
+            echo "  (no flag)      UI on a terminal with Bash 5 (default); DABT is"
+            echo "                 offered once if missing. --no-input, --yes,"
+            echo "                 --plan, --stow-only and --skip-deps stay on the"
+            echo "                 line flow"
             echo ""
             echo "Package selection (default: all packages):"
             echo "  --only LIST    Stow only these, comma-separated"
@@ -59,7 +95,18 @@ while [[ $# -gt 0 ]]; do
             echo "  --shell        Shortcut for zsh tmux"
             echo "  --all          Stow every package (the default)"
             echo ""
-            echo "Available packages and groups are defined in scripts/packages.sh."
+            echo "Optional extras (asked interactively; non-interactive defaults to off):"
+            echo "  --with LIST    Enable extras: claude opendesign codebase-memory"
+            echo "                 arduino zsh-stack lightpanda (or 'all')"
+            echo "  --without LIST Disable extras even when applicable"
+            echo "  --yes          Accept every applicable extra without asking"
+            echo "  --no-input     Never prompt; leave extras off unless --with names them"
+            echo ""
+            echo "rtk is not an extra: it installs and refreshes whenever a harness is"
+            echo "selected, and Claude's hooks are initialized with the claude extra."
+            echo ""
+            echo "Available packages and groups are defined in scripts/packages.sh;"
+            echo "extras in scripts/extras.sh."
             exit 0
             ;;
         *) err "unknown flag: $1"; exit 1 ;;
@@ -101,10 +148,19 @@ require_sudo() {
 # ── clone or update repo ────────────────────────────────────
 ensure_repo() {
     if [[ -d "$DOTFILES_REPO/.git" ]]; then
-        info "dotfiles repo exists — pulling latest"
-        git -C "$DOTFILES_REPO" pull --ff-only 2>&1 || \
-            warn "pull failed (uncommitted or diverged) — continuing with local repo"
+        if $PLAN; then
+            # --plan promises "change nothing": no pull, no clone.
+            info "plan: using the local repo, not pulling"
+        else
+            info "dotfiles repo exists — pulling latest"
+            git -C "$DOTFILES_REPO" pull --ff-only 2>&1 || \
+                warn "pull failed (uncommitted or diverged) — continuing with local repo"
+        fi
     else
+        if $PLAN; then
+            err "no dotfiles repo at $DOTFILES_REPO — clone it, then run --plan"
+            exit 1
+        fi
         info "cloning dotfiles repo"
         if [[ -d "$DOTFILES_REPO" ]]; then
             # non-git dir exists; back it up
@@ -128,9 +184,17 @@ pkg_probe_cmd() {
 }
 
 install_packages() {
-    local missing=() pkg
+    local force=false missing=() pkg
+    # --force installs even when the probe succeeds: `bash` resolves to the
+    # 3.2 that macOS ships, so the probe cannot tell us the version is too old.
+    if [[ "${1:-}" == "--force" ]]; then
+        force=true
+        shift
+    fi
     for pkg in "$@"; do
-        has_cmd "$(pkg_probe_cmd "$pkg")" || missing+=("$pkg")
+        if $force || ! has_cmd "$(pkg_probe_cmd "$pkg")"; then
+            missing+=("$pkg")
+        fi
     done
     if [[ ${#missing[@]} -eq 0 ]]; then
         ok "all required packages already installed"
@@ -180,6 +244,10 @@ install_packages() {
     esac
 }
 
+# ── dependencies ─────────────────────────────────────────────
+# Every package this repo installs is one row in scripts/deps.sh; the UI reads
+# the same rows to show the plan. There is no second list.
+
 # ── stow packages ────────────────────────────────────────────
 # Package lists and the --no-folding rule live in scripts/packages.sh so the
 # installers and the CI validator cannot drift apart. Sourced from the repo
@@ -191,6 +259,14 @@ load_packages() {
     if [[ -f "$packages_sh" ]]; then
         # shellcheck source=scripts/packages.sh
         source "$packages_sh"
+        # shellcheck source=scripts/extras.sh
+        source "$DOTFILES_REPO/scripts/extras.sh"
+        # shellcheck source=scripts/stow.sh
+        source "$DOTFILES_REPO/scripts/stow.sh"
+        # shellcheck source=scripts/deps.sh
+        source "$DOTFILES_REPO/scripts/deps.sh"
+        # shellcheck source=scripts/ui.sh
+        source "$DOTFILES_REPO/scripts/ui.sh"
     else
         err "scripts/packages.sh not found in $DOTFILES_REPO"
         exit 1
@@ -201,44 +277,28 @@ load_packages() {
 # place (destroying a symlink), and a plugin assembled from per-file symlinks is
 # rejected. It is deployed by claude/install.sh instead.
 
-# Runtime CLI tools each stow package needs. Emits command names; mapped to
-# package names per platform in install_system_deps. Packages absent here need
-# only what mise/RTK installs themselves.
-selection_system_deps() {
-    local pkg
-    for pkg in "${STOW_SELECTION[@]}"; do
-        case "$pkg" in
-            zsh)       printf '%s\n' zsh fzf fd ;;
-            tmux)      printf '%s\n' tmux ;;
-            nvim)      printf '%s\n' rg shellcheck jq ;;
-            vim)       printf '%s\n' rg fzf jq ;;
-            omp|pi)    ;;  # toolchain comes from mise and RTK
-        esac
-    done | awk '!seen[$0]++'
-}
-
-# Install stow plus the tools the selected packages use — never the full set,
-# so --only omp on Ubuntu does not pull tmux, zsh, or an unavailable lazygit.
+# Install the required rows plus the OS packages the selected stow packages
+# need — never the full set, so --only omp on Ubuntu does not pull tmux or zsh.
+# Names and platform mappings come from scripts/deps.sh.
 install_system_deps() {
-    local tool pkgs=() need_fd=false
+    local name pkg pkgs=() need_fd=false
 
-    has_cmd stow || pkgs+=(stow)
+    case $PLATFORM in
+        macos|arch|debian) ;;
+        *) warn "no package manager mapping for platform: $PLATFORM" ;;
+    esac
 
-    while IFS= read -r tool; do
-        [[ -n "$tool" ]] || continue
-        case "$tool" in
-            fd)
-                need_fd=true
-                if [[ "$PLATFORM" == debian ]]; then
-                    has_cmd fd || has_cmd fdfind || pkgs+=(fd-find)
-                else
-                    has_cmd fd || pkgs+=(fd)
-                fi
-                ;;
-            rg) has_cmd rg || pkgs+=(ripgrep) ;;
-            *)  has_cmd "$tool" || pkgs+=("$tool") ;;
-        esac
-    done < <(selection_system_deps)
+    while IFS= read -r name; do
+        [[ -n "$name" ]] || continue
+        [[ "$name" == fd ]] && need_fd=true
+        _dep_installed "$name" && continue
+        pkg="$(dep_platform_pkg "$name")"
+        if [[ -z "$pkg" ]]; then
+            warn "$name: no package for $PLATFORM — install it by hand"
+            continue
+        fi
+        pkgs+=("$pkg")
+    done < <(deps_required; deps_for_selection)
 
     if [[ ${#pkgs[@]} -eq 0 ]]; then
         ok "all required packages already installed"
@@ -246,12 +306,19 @@ install_system_deps() {
         install_packages "${pkgs[@]}"
     fi
 
-    # On Debian fd comes from fd-find as `fdfind`; expose it as `fd` only when
-    # the selection actually needs it.
+    # Debian ships fd as `fdfind`; the shell config and the probe expect `fd`.
     if $need_fd && [[ "$PLATFORM" == debian ]] && has_cmd fdfind && ! has_cmd fd; then
         sudo ln -sf "$(command -v fdfind)" /usr/local/bin/fd 2>/dev/null \
             || warn "could not link fdfind to fd"
     fi
+}
+
+# stow is the one dependency the stow phase cannot skip, so --stow-only still
+# installs it when the host has none.
+ensure_stow() {
+    has_cmd stow && return 0
+    info "stow is required for the stow phase — installing it"
+    install_packages stow
 }
 
 # Which packages this run should touch. Empty SELECTION (and --all) means every
@@ -273,43 +340,124 @@ resolve_packages() {
 }
 
 stow_packages() {
-    local adopt=$ADOPT
+    if $ADOPT; then export STOW_ADOPT=1; else export STOW_ADOPT=0; fi
+    stow_selection "${STOW_SELECTION[@]}"
+}
 
-    info "stowing packages: $(IFS=' '; echo "${STOW_SELECTION[*]}")"
-    $adopt && info "  --adopt mode: existing files will be replaced"
+# ── phases ───────────────────────────────────────────────────
+phase() {
+    printf '\n\033[1;35m▸ %s\033[0m\n' "$*"
+}
 
-    # Un-stow first to avoid conflicts. This must cover the SAME set as the stow
-    # loop below: unstowing everything and then stowing only a subset would
-    # silently unlink the packages the user did not ask for.
-    for pkg in ${STOW_SELECTION[@]+"${STOW_SELECTION[@]}"}; do
-        if [[ -d "$DOTFILES_REPO/$pkg" ]]; then
-            stow -D "$pkg" 2>/dev/null || true
-        fi
+# _list_has <needle> <item>... — comma/space flags already split by the parser.
+_list_has() {
+    local needle="$1" item
+    shift
+    for item in "$@"; do
+        [[ "$item" == "$needle" ]] && return 0
     done
+    return 1
+}
 
-    # stow each package — skip on conflict unless --adopt
-    for pkg in ${STOW_SELECTION[@]+"${STOW_SELECTION[@]}"}; do
-        if [[ ! -d "$DOTFILES_REPO/$pkg" ]]; then
-            warn "skipping $pkg — directory not found"
-            continue
-        fi
+# interactive — can we ask a question? /dev/tty covers `curl | bash`, where
+# stdin is the script and a bare read would consume it.
+interactive() {
+    if [[ -t 0 ]]; then
+        return 0
+    fi
+    # Opening /dev/tty is the only honest test: -r alone is true on some
+    # sandboxes where the open later fails ("Device not configured").
+    ( : </dev/tty ) 2>/dev/null
+}
 
-        local flags=()
-        # --no-folding for packages whose target dir also holds app state.
-        while IFS= read -r f; do
-            [[ -n "$f" ]] && flags+=("$f")
-        done < <(stow_flags_for "$pkg")
+ask_yes() {
+    local reply=""
+    if [[ -r /dev/tty ]]; then
+        read -r -p "  $1 [y/N] " reply </dev/tty || reply=""
+    else
+        read -r -p "  $1 [y/N] " reply || reply=""
+    fi
+    [[ "$reply" == [yY]* ]]
+}
 
-        if $adopt; then
-            stow ${flags[@]+"${flags[@]}"} --adopt "$pkg" 2>&1 || warn "failed to stow $pkg"
+# resolve_extras — decide which optional steps run, in EXTRA_NAMES order.
+# Explicit --with/--without win; --yes accepts everything applicable; piped or
+# --no-input runs leave extras off. --plan never prompts.
+resolve_extras() {
+    local extra want
+    EXTRAS_ENABLED=()
+    for extra in "${EXTRA_NAMES[@]}"; do
+        extra_applies "$extra" || continue
+        if _list_has "$extra" "${WITHOUT_EXTRAS[@]+"${WITHOUT_EXTRAS[@]}"}"; then
+            want=false
+        elif _list_has "$extra" "${WITH_EXTRAS[@]+"${WITH_EXTRAS[@]}"}" || _list_has all "${WITH_EXTRAS[@]+"${WITH_EXTRAS[@]}"}"; then
+            want=true
+        elif $ASSUME_YES; then
+            want=true
+        elif $PLAN || $NO_INPUT || ! interactive; then
+            want=false
         else
-            local out
-            out=$(stow ${flags[@]+"${flags[@]}"} "$pkg" 2>&1) && ok "stowed $pkg" || {
-                warn "skipping $pkg — existing files conflict (use --adopt to replace)"
-                warn "  $out"
-            }
+            if ask_yes "$(extra_description "$extra")?"; then want=true; else want=false; fi
+        fi
+        if $want; then EXTRAS_ENABLED+=("$extra"); fi
+    done
+    return 0
+}
+
+print_plan() {
+    local pkg extra status
+    echo "  packages: $(IFS=' '; echo "${STOW_SELECTION[*]}")"
+    echo "  extras:"
+    for extra in "${EXTRA_NAMES[@]}"; do
+        status=off
+        extra_enabled "$extra" && status=on
+        if extra_applies "$extra"; then
+            printf '    %-13s %s — %s\n' "$extra" "$status" "$(extra_description "$extra")"
+        else
+            printf '    %-13s n/a — does not apply to this selection\n' "$extra"
         fi
     done
+    echo "  phases:"
+    if $STOW_ONLY; then
+        echo "    repo → selection → plan → stow"
+    elif $SKIP_DEPS; then
+        echo "    repo → selection → plan → stow → machine → verify"
+    else
+        echo "    repo → selection → plan → install → stow → machine → verify"
+    fi
+}
+
+# ── optional installs ────────────────────────────────────────
+install_optionals() {
+    local extra
+    for extra in ${EXTRAS_ENABLED[@]+"${EXTRAS_ENABLED[@]}"}; do
+        case "$extra" in
+            claude)          deploy_claude ;;
+            opendesign)      setup_opendesign_mcp ;;
+            codebase-memory) setup_codebase_memory_mcp ;;
+            arduino)         setup_arduino ;;
+            zsh-stack)       setup_ohmyzsh; setup_zsh_shell; setup_powerlevel10k ;;
+            lightpanda)      install_lightpanda ;;
+        esac
+    done
+}
+
+deploy_claude() {
+    if [[ ! -f "$DOTFILES_REPO/claude/install.sh" ]]; then
+        warn "claude/install.sh missing; skipping Claude deploy"
+        return 0
+    fi
+    bash "$DOTFILES_REPO/claude/install.sh" || warn "Claude config merge had errors (non-fatal)"
+    refresh_rtk_harnesses claude
+}
+
+install_lightpanda() {
+    if has_cmd lightpanda; then
+        ok "lightpanda already installed"
+        return 0
+    fi
+    info "installing Lightpanda"
+    curl -fsSL https://pkg.lightpanda.io/install.sh | bash || warn "Lightpanda install failed (non-fatal)"
 }
 
 # ── per-platform extras ─────────────────────────────────────
@@ -446,33 +594,14 @@ setup_zsh_shell() {
 }
 
 # ── mise (runtime version manager) ──────────────────────────
-# mise tools required by the selection. A full install keeps the complete
-# toolchain; --only pulls just what the chosen packages use.
-selection_mise_tools() {
-    if selection_is_full; then
-        printf '%s\n' \
-            node@lts yarn@latest pnpm@12.29.0 bun@1.4.5 go@1.26 \
-            claude@2.1.339 make@latest neovim@stable vim@latest pi@latest
-        return 0
-    fi
-
-    local pkg
-    for pkg in "${STOW_SELECTION[@]}"; do
-        case "$pkg" in
-            omp)       printf '%s\n' node@lts bun@1.4.5 ;;
-            pi)        printf '%s\n' node@lts pi@latest ;;
-            nvim)      printf '%s\n' node@lts go@1.26 make@latest neovim@stable ;;
-            vim)       printf '%s\n' node@lts go@1.26 vim@latest ;;
-            zsh|tmux)  ;;
-        esac
-    done | awk '!seen[$0]++'
-}
-
+# The toolchain rows live in scripts/deps.sh next to the OS packages, so a
+# package's needs are one file to read. pi-roam installs its pinned Node itself
+# (mise install, never mise use -g), so it has no mise row.
 setup_mise() {
     local tools=() tool
     while IFS= read -r tool; do
         [[ -n "$tool" ]] && tools+=("$tool")
-    done < <(selection_mise_tools)
+    done < <(deps_mise_for_selection)
 
     # zsh/.zshrc runs `mise activate zsh`, so zsh needs the binary even when
     # the selection has no mise-managed tools.
@@ -537,16 +666,18 @@ setup_mise() {
         ok "omp already installed"
     fi
 
-    # codebase-memory-mcp is enabled by default in omp's MCP config, so it must
-    # exist or omp logs a spawn failure on startup. It is a plain npm package,
-    # installed globally through mise's node so the binary lands on PATH as
-    # `codebase-memory-mcp`.
-    if ! has_cmd codebase-memory-mcp; then
-        info "installing codebase-memory-mcp"
-        mise use -g npm:codebase-memory-mcp@latest
-    else
+}
+
+# codebase-memory-mcp is enabled by default in omp's MCP config, so without it
+# omp logs a spawn failure on startup. Optional because it is a separate npm
+# package: install it with --with codebase-memory.
+setup_codebase_memory_mcp() {
+    if has_cmd codebase-memory-mcp; then
         ok "codebase-memory-mcp already installed"
+        return 0
     fi
+    info "installing codebase-memory-mcp"
+    mise use -g npm:codebase-memory-mcp@latest || warn "codebase-memory-mcp install failed"
 }
 
 # ── OpenDesign MCP (disabled by default) ─────────────────────
@@ -662,28 +793,18 @@ setup_neovim() {
 setup_machine_specific() {
     info "Applying machine-specific agent config..."
 
-    # Claude Code deploy is a full-install step: claude is not a stow package,
-    # so --only narrows away from it.
-    if selection_is_full && [[ -f "$DOTFILES_REPO/claude/install.sh" ]]; then
-        bash "$DOTFILES_REPO/claude/install.sh" || warn "claude MCP merge had errors (non-fatal)"
+    # rtk is core, not an extra: every harness hook shells out to it. Refresh
+    # the harnesses this run stows; Claude's hooks come with its deploy extra
+    # (deploy_claude) so an unselected Claude install is never initialized.
+    local rtk_agents=()
+    selection_includes omp && rtk_agents+=(omp)
+    selection_includes pi && rtk_agents+=(pi)
+    if [[ ${#rtk_agents[@]} -gt 0 ]]; then
+        refresh_rtk_harnesses "${rtk_agents[@]}"
     fi
 
     # Config that lives outside this repo (a service on one host, an app's own
     # settings tree) is named in LOCAL-CONFIG.md, not linked into the tree.
-
-    # RTK ships the harness extension files itself. A full selection refreshes
-    # every installed harness; --only narrows the refresh to the selected
-    # harnesses so a pulled tree matches the installed binary (scripts/rtk.sh).
-    local rtk_agents=()
-    if selection_is_full; then
-        refresh_rtk_harnesses
-    else
-        selection_includes omp && rtk_agents+=(omp)
-        selection_includes pi && rtk_agents+=(pi)
-        if [[ ${#rtk_agents[@]} -gt 0 ]]; then
-            refresh_rtk_harnesses "${rtk_agents[@]}"
-        fi
-    fi
 
     ok "Machine-specific config applied"
 
@@ -732,96 +853,183 @@ for f in ['omp/.omp/agent/config.yml', 'omp/.omp/agent/models.yml']:
     fi
 }
 
+# ── installer UI ────────────────────────────────────────────
+# The UI is a DABT app (installer/) that collects the selection and runs this
+# same script with explicit flags, so there is one implementation of installs.
+# Auto mode is the bare `./bootstrap.sh`: UI when it is possible, interactive
+# and not asked to do a one-shot line-only job.
+ui_requested() {
+    # Explicit --ui still has to keep the non-interactive contract intact.
+    if $UI; then
+        if $STOW_ONLY || $SKIP_DEPS || $PLAN || $NO_INPUT; then
+            err "--ui cannot combine with --plan, --stow-only, --skip-deps, or --no-input"
+            exit 1
+        fi
+        return 0
+    fi
+    # Auto mode never overrides a decision the caller already made: --no-input
+    # and --yes promise the run does not wait for a human, so they stay line-only.
+    if $NO_UI || $STOW_ONLY || $SKIP_DEPS || $PLAN || $NO_INPUT || $ASSUME_YES; then
+        return 1
+    fi
+    # The UI is the default on a real terminal with Bash 5. DABT missing is not
+    # a reason to fall back: launch_ui offers to install it once.
+    interactive || return 1
+    find_bash5 >/dev/null 2>&1
+}
+
+ensure_bash5() {
+    local bash5
+    if bash5="$(find_bash5)"; then
+        printf '%s\n' "$bash5"
+        return 0
+    fi
+
+    # Homebrew is the only macOS path, and it is not installed silently here:
+    # the UI is optional, so a missing brew is a message, not a side effect.
+    if [[ "$PLATFORM" == macos ]] && ! has_cmd brew; then
+        err "bash 5 is required for the UI and Homebrew is not installed; run 'brew install bash' or use --no-ui"
+        return 1
+    fi
+    case $PLATFORM in
+        macos|arch|debian) ;;
+        *)
+            err "bash 5 is required for the UI; no package manager mapping for $PLATFORM. Use --no-ui"
+            return 1
+            ;;
+    esac
+
+    if $ASSUME_YES || { interactive && ask_yes "Bash 5 is missing — install it with the platform package manager?"; }; then
+        # --force: the probe finds the old bash, but the version is the problem.
+        if [[ "$PLATFORM" == macos ]]; then
+            brew install bash || { err "brew install bash failed"; return 1; }
+        else
+            install_packages --force bash
+        fi
+        if bash5="$(find_bash5)"; then
+            printf '%s\n' "$bash5"
+            return 0
+        fi
+        err "bash 5 is still missing after the install attempt; install it by hand, then rerun --ui"
+        return 1
+    fi
+
+    err "bash 5 is required for the UI (macOS: brew install bash), then rerun --ui"
+    return 1
+}
+
+ensure_dabt() {
+    if dabt_root >/dev/null; then
+        dabt_root
+        return 0
+    fi
+    if $ASSUME_YES || { interactive && ask_yes "DABT (the TUI framework) is not installed — install it now?"; }; then
+        info "installing DABT"
+        curl -fsSL "$DABT_REPO/raw/main/install.sh" | bash -s -- --yes \
+            || { err "DABT install failed"; return 1; }
+        dabt_root
+        return
+    fi
+    err "DABT is required for --ui; install it with: $(dabt_install_hint)"
+    return 1
+}
+
+launch_ui() {
+    local bash5 root
+    bash5="$(find_bash5)" || bash5="$(ensure_bash5)" || exit 1
+    root="$(dabt_root)" || root="$(ensure_dabt)" || exit 1
+    export TUI_ROOT="$root"
+    export DOTFILES_REPO
+    # Prefill: the raw tokens this run was given; the UI expands groups.
+    local preselect prewith prewithout
+    preselect="$(IFS=' '; echo "${SELECTION[*]-}")"
+    prewith="$(IFS=' '; echo "${WITH_EXTRAS[*]-}")"
+    prewithout="$(IFS=' '; echo "${WITHOUT_EXTRAS[*]-}")"
+    export DOTFILES_PRESELECT="$preselect"
+    export DOTFILES_PREWITH="$prewith"
+    export DOTFILES_PREWITHOUT="$prewithout"
+    $ADOPT && export DOTFILES_UI_ADOPT=1
+    info "starting the installer UI (bash: $bash5)"
+    exec "$bash5" "$DOTFILES_REPO/installer/dotfiles-tui.sh"
+}
+
 # ── main ────────────────────────────────────────────────────
 main() {
     info "dotfiles bootstrap — platform: $PLATFORM"
-
     if [[ "$PLATFORM" == "unsupported" ]]; then
         err "unsupported platform: $(uname -s)"
         exit 1
     fi
 
-    # 1. Clone / pull repo
+    phase "repo"
     ensure_repo
-
-    # Package lists and helpers now that the repo exists.
     load_packages
-    # Resolve the selection before dependency installation so only the tools
-    # the chosen packages need are pulled in.
     resolve_packages
+
+    if ui_requested; then
+        if ! launch_ui; then
+            $UI && exit 1
+            warn "installer UI did not start — continuing with the line flow"
+        fi
+    fi
+
+    resolve_extras
     # shellcheck source=scripts/rtk.sh
     source "$DOTFILES_REPO/scripts/rtk.sh"
 
-    if ! $SKIP_DEPS; then
-        # 2. Install GNU Stow and the tools the selected packages need
-        install_system_deps
+    if $PLAN; then
+        phase "plan"
+        print_plan
+        return 0
+    fi
 
-        # 3. Platform extras
+    phase "install"
+    if $STOW_ONLY; then
+        info "skipping install phases (--stow-only)"
+    elif $SKIP_DEPS; then
+        info "skipping install phases (--skip-deps)"
+    else
+        install_system_deps
         case $PLATFORM in
             macos) setup_macos_extras ;;
             arch)  setup_arch_extras ;;
         esac
 
-        # Lightpanda headless browser (optional; wired into no tracked config)
-        if selection_is_full && ! has_cmd lightpanda; then
-            info "installing Lightpanda"
-            curl -fsSL https://pkg.lightpanda.io/install.sh | bash
-        fi
-
-        # rtk: the binary harness hooks shell out to
-        if selection_includes omp || selection_includes pi; then
+        # Toolchains every harness needs.
+        setup_mise
+        if selection_includes omp || selection_includes pi || extra_enabled claude; then
             install_rtk
         fi
-    else
-        info "skipping system package and tool installation (--skip-deps)"
+
+        # pi-roam is an optional *package*: selecting it is the consent, so its
+        # pinned-Node installer runs here (skipped with the rest of install).
+        if selection_includes pi-roam; then
+            bash "$DOTFILES_REPO/pi-roam/install.sh"
+        fi
+
+        # Everything optional, decided in resolve_extras.
+        install_optionals
     fi
 
-    # Steps 4-6 install toolchains (mise, zsh stack incl. login shell). --sync-only
-    # promises "only restow symlinks, skip everything else", so it must skip
-    # these too — running them here used to upgrade tools under a plain restow.
-    if $SYNC_ONLY; then
-        info "skipping toolchain setup (--sync-only)"
-    else
-        # 4. mise (node, yarn, make, neovim, vim, pi)
-        setup_mise
-
-        # 4a. OpenDesign MCP wrappers and unit (server off in omp's mcp.json)
-        if selection_includes omp; then
-            setup_opendesign_mcp
-        fi
-
-        # 4b. Optional editor toolchain for .ino files
-        if ! $SKIP_DEPS && selection_includes nvim; then
-            setup_arduino
-        fi
-
-        # 5-6. Zsh stack (Oh My Zsh, login shell, Powerlevel10k)
-        if selection_includes zsh; then
-            setup_ohmyzsh
-            setup_zsh_shell
-            setup_powerlevel10k
-        fi
-    fi
-
-    # 8. Stow the selected packages (all of them unless --only/--harness was given)
+    phase "stow"
+    ensure_stow
     stow_packages
 
-    if $SYNC_ONLY; then
+    if $STOW_ONLY; then
         ok "symlinks synced"
         return 0
     fi
 
-    # 9. Machine-specific agent config (extensions, hooks, trust)
+    phase "machine"
     setup_machine_specific
-
     if selection_includes nvim; then
         setup_neovim
     fi
 
-    # 10. Validation
+    phase "verify"
     post_install_checks
 
-    # 11. Summary
+    phase "done"
     cat <<-'EOF'
 
     ─────────────────────────────────────────────
@@ -834,10 +1042,11 @@ main() {
       • Launch Neovim to auto-install plugins:
           nvim +Lazy sync
 
-      • Install platform-specific agents:
-          macOS:  brew install omp
-          Arch:   yay -S omp-bin
-          Debian: install from respective package managers
+      • omp and pi were installed by this script (bun/mise). If an install
+        phase was skipped, rerun without --skip-deps or --stow-only.
+
+      • Re-run with --plan to see the packages, extras, and phases a run
+        would use without changing anything.
 
       • For OMP, the config assumes the OpenCode Go endpoint.
         Set OPENCODE_API_KEY either in ~/.zshenv.local or in `pass`:
@@ -849,6 +1058,10 @@ main() {
         DOTFILES_KEYCHAIN_KEYS (in ~/.zshenv.local) and add one item each:
           security add-generic-password -U -a "$USER" -s OPENCODE_API_KEY -w
         zsh/.zsh-keychain-env fills only what the other sources left empty.
+
+      • The installer UI needs Bash 5 and DABT:
+          bash ~/dotfiles/bootstrap.sh --ui
+        `--no-ui` keeps this line flow; `--plan` previews a run.
 
     See ~/dotfiles/AGENTS.md for more details.
     ─────────────────────────────────────────────

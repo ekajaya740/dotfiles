@@ -1,0 +1,9 @@
+/* theme.css — the installer UI borrows the framework's default look. */
+.panel            { fg: #d8dee9; bg: #2e3440; }
+.panel:border     { fg: #4c566a; }
+.panel:title      { fg: #88c0d0; mods: bold; }
+.brand            { fg: #88c0d0; mods: bold; }
+.success_button   { fg: #2e3440; bg: #a3be8c; }
+.success_button:focus { fg: white; bg: #2e3440; mods: bold; }
+.danger_button    { fg: white;   bg: #b00020; mods: bold; }
+.danger_button:focus { fg: white; bg: #ff3333; mods: bold; }

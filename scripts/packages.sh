@@ -15,13 +15,18 @@
 # emits in this order so output is deterministic.
 ALL_PACKAGES=(nvim tmux zsh vim omp pi)
 
+# Packages that are never stowed by a default install: opt in with
+# `--only <name>` (or add it to a group). Kept separate so `--all` and the
+# full-install extras stay the same on machines that do not want them.
+OPTIONAL_PACKAGES=(pi-roam)
+
 # Packages whose target directory also holds app-managed state. These must be
 # stowed with --no-folding, or stow folds the whole directory into a single
 # symlink pointing into the repo and the app writes its state into git.
 #   omp:  ~/.omp holds agent/ (DBs, sessions), cache/, plugins/, logs/
 #   (pen was removed: Pen only ships on macOS and is unused here)
 #   pi:   ~/.pi/agent holds auth.json, sessions/ and npm/ (packages)
-STOW_NO_FOLDING=(omp pi)
+STOW_NO_FOLDING=(omp pi pi-roam)
 
 # Named groups for the --harness / --editor / --shell shortcuts.
 PACKAGE_GROUPS=(harness editor shell)
@@ -32,6 +37,22 @@ group_packages() {
         editor)  printf '%s\n' nvim vim ;;
         shell)   printf '%s\n' zsh tmux ;;
         *) return 1 ;;
+    esac
+}
+
+# package_description <package> — a short label for the installer UI. Keep it
+# narrow: the checkbox lives in a ~32-column pane and DABT sizes a pane from
+# its longest widget, so a long label collapses the layout.
+package_description() {
+    case "$1" in
+        nvim)    echo "LazyVim config" ;;
+        vim)     echo ".vimrc" ;;
+        tmux)    echo "multiplexer config" ;;
+        zsh)     echo "shell + p10k" ;;
+        omp)     echo "agent config" ;;
+        pi)      echo "harness config" ;;
+        pi-roam) echo "optional server" ;;
+        *)       echo "$1" ;;
     esac
 }
 
@@ -51,7 +72,7 @@ resolve_selection() {
         fi
 
         known=false
-        for p in "${ALL_PACKAGES[@]}"; do
+        for p in "${ALL_PACKAGES[@]}" "${OPTIONAL_PACKAGES[@]}"; do
             if [ "$tok" = "$p" ]; then known=true; fi
         done
         if [ "$known" = false ]; then
@@ -59,13 +80,14 @@ resolve_selection() {
             # ${arr[*]} honours the caller's IFS, which bootstrap.sh sets to
             # newline/tab; join explicitly so the lists read on one line.
             echo "  packages: $(IFS=' '; echo "${ALL_PACKAGES[*]}")" >&2
+            echo "  optional: $(IFS=' '; echo "${OPTIONAL_PACKAGES[*]}")" >&2
             echo "  groups:   $(IFS=' '; echo "${PACKAGE_GROUPS[*]}")" >&2
             return 1
         fi
         wanted+=("$tok")
     done
 
-    for p in "${ALL_PACKAGES[@]}"; do
+    for p in "${ALL_PACKAGES[@]}" "${OPTIONAL_PACKAGES[@]}"; do
         for w in "${wanted[@]}"; do
             if [ "$p" = "$w" ]; then
                 printf '%s\n' "$p"
@@ -84,11 +106,15 @@ selection_includes() {
     return 1
 }
 
-# selection_is_full — true when every package is selected. STOW_SELECTION is
-# validated, deduplicated and emitted in ALL_PACKAGES order, so equal lengths
-# mean the same set.
+# selection_is_full — true when every default package is selected. Membership,
+# not length: opting into an OPTIONAL_PACKAGES entry must not turn a full
+# install into a partial one and drop its full-install-only steps.
 selection_is_full() {
-    [[ ${#STOW_SELECTION[@]} -eq ${#ALL_PACKAGES[@]} ]]
+    local pkg
+    for pkg in "${ALL_PACKAGES[@]}"; do
+        selection_includes "$pkg" || return 1
+    done
+    return 0
 }
 
 # stow_flags_for <package> — print the stow flags that package needs.

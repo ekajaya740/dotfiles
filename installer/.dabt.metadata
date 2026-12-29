@@ -1,0 +1,6 @@
+name = dotfiles-installer
+entry = dotfiles-tui.sh
+title = Dotfiles installer
+description = Pick stow packages and extras, then run bootstrap.sh
+version = 1.0.0
+own_dir = no

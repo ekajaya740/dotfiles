@@ -1,0 +1,16 @@
+<tui on_visit="run_visit">
+  <script src="run_callbacks.sh"/>
+  <theme src="theme.css"/>
+  <footer items="tui.action.quit"/>
+
+  <pane id="root" split="v" border="none">
+    <pane id="head" height="3c" title="bootstrap.sh" border="single" class="panel" hpad="1">
+      <label id="lbl_status" text="starting…" class="brand"/>
+    </pane>
+    <pane id="out" title="Output" border="single" scroll="both" class="panel"/>
+    <pane id="ctl" height="10c" title="Process" border="single" class="panel" hpad="1"/>
+    <pane id="foot" height="3c" border="none" hpad="1">
+      <button id="btn_back" text="[ Back to selection ]" action="on_back" align="center"/>
+    </pane>
+  </pane>
+</tui>

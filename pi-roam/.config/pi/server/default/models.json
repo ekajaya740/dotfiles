@@ -1,0 +1,21 @@
+{
+	"$schema": "https://pi.dev/schemas/models.schema.json",
+	"providers": {
+		"console-ollama-cloud": {
+			"baseUrl": "https://opencode.ai/inference/custom/conn_01M9FEKX3XPHD5V2NK45Z43ABP",
+			"api": "openai-completions",
+			"apiKey": "$OPENCODE_API_KEY",
+			"models": [
+				{
+					"id": "deepseek-v4.1-flash",
+					"name": "DeepSeek V4.1 Flash",
+					"reasoning": true,
+					"input": ["text", "image"],
+					"contextWindow": 1048576,
+					"maxTokens": 384000,
+					"cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }
+				}
+			]
+		}
+	}
+}

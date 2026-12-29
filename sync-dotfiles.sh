@@ -26,8 +26,8 @@ Usage: sync-dotfiles.sh [options]
   --editor       Shortcut for nvim vim
   --shell        Shortcut for zsh tmux
   --all          Restow every package (the default)
-  --sync-only    Accepted for symmetry with bootstrap.sh; this script always
-                 only restows, so the flag changes nothing
+  --stow-only    Accepted for symmetry with bootstrap.sh; this script only
+                 restows, so the flag changes nothing
   -h, --help     Show this help
 
 Packages and groups are defined in scripts/packages.sh.
@@ -44,9 +44,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --harness|--editor|--shell) SELECTION+=("${1#--}"); shift ;;
         --all) SELECT_ALL=true; shift ;;
-        # This script is always sync-only; the flag is accepted so the same
-        # command line works for bootstrap.sh and sync-dotfiles.sh alike.
-        --sync-only) shift ;;
+        # This script only restows; --stow-only is accepted so the same command
+        # line works for bootstrap.sh and sync-dotfiles.sh alike.
+        --stow-only) shift ;;
+        --sync-only) echo "WARN: --sync-only is now --stow-only" >&2; shift ;;
         -h|--help) usage; exit 0 ;;
         *) echo "ERROR: unknown flag: $1"; usage >&2; exit 1 ;;
     esac
@@ -62,6 +63,9 @@ cd "$DOTFILES"
 source "$DOTFILES/scripts/packages.sh"
 # shellcheck source=scripts/rtk.sh
 source "$DOTFILES/scripts/rtk.sh"
+# shellcheck source=scripts/stow.sh
+source "$DOTFILES/scripts/stow.sh"
+export STOW_ADOPT=0
 
 # Which packages this run should touch.
 if $SELECT_ALL || [[ ${#SELECTION[@]} -eq 0 ]]; then
@@ -79,23 +83,9 @@ git pull --ff-only origin main 2>&1 || echo "WARN: pull failed (uncommitted chan
 
 echo "restowing: $(IFS=' '; echo "${STOW_SELECTION[*]}")"
 
-# Restow to catch any new/changed packages. The unstow pass must cover the same
-# set as the stow pass: unstowing everything and then stowing only a subset
-# would unlink the packages that were not selected.
-for pkg in ${STOW_SELECTION[@]+"${STOW_SELECTION[@]}"}; do
-    if [[ -d "$DOTFILES/$pkg" ]]; then
-        stow -D "$pkg" 2>/dev/null || true
-    fi
-done
-for pkg in ${STOW_SELECTION[@]+"${STOW_SELECTION[@]}"}; do
-    if [[ -d "$DOTFILES/$pkg" ]]; then
-        flags=()
-        while IFS= read -r f; do
-            [[ -n "$f" ]] && flags+=("$f")
-        done < <(stow_flags_for "$pkg")
-        stow ${flags[@]+"${flags[@]}"} "$pkg" 2>/dev/null && echo "OK: stowed $pkg" || echo "WARN: stow $pkg failed"
-    fi
-done
+# Restow to catch any new/changed packages. The unstow/stow pair lives in
+# scripts/stow.sh so bootstrap.sh and this script cannot drift apart.
+DOTFILES_REPO="$DOTFILES" stow_selection "${STOW_SELECTION[@]}"
 
 # Guard against secrets that surfaced from an app writing state into a stowed
 # dir (see the omp and pi --no-folding notes above). Tracked files only, and
@@ -112,12 +102,8 @@ if command -v jq &>/dev/null; then
     jq empty "$DOTFILES/claude/.claude/settings.json" 2>/dev/null && echo "OK: claude settings.json"
 fi
 
-# Claude user-scope MCP servers are merged (never stowed) into ~/.claude.json,
-# which also holds secrets and project state. claude is not a stow package, so
-# --only skips this full-install step.
-if selection_is_full && [[ -f "$DOTFILES/claude/install.sh" ]]; then
-    bash "$DOTFILES/claude/install.sh" >/dev/null 2>&1 && echo "OK: claude MCP servers merged" || echo "WARN: claude MCP merge failed"
-fi
+# Claude is an optional deploy (bootstrap --with claude), not a sync side
+# effect: a pull must never merge config the user did not ask for.
 
 # rtk: the binary every harness hook shells out to, and the extension files it
 # ships. A pull can bump the binary; refreshing rewrites the tracked copies in
@@ -125,17 +111,12 @@ fi
 # dotfiles diff instead of drifting silently. Same helper as bootstrap.sh.
 # A full selection refreshes every installed harness; --only narrows to the
 # selected harnesses.
-if selection_is_full; then
+rtk_agents=()
+selection_includes omp && rtk_agents+=(omp)
+selection_includes pi && rtk_agents+=(pi)
+if [[ ${#rtk_agents[@]} -gt 0 ]]; then
     install_rtk
-    refresh_rtk_harnesses
-else
-    rtk_agents=()
-    selection_includes omp && rtk_agents+=(omp)
-    selection_includes pi && rtk_agents+=(pi)
-    if [[ ${#rtk_agents[@]} -gt 0 ]]; then
-        install_rtk
-        refresh_rtk_harnesses "${rtk_agents[@]}"
-    fi
+    refresh_rtk_harnesses "${rtk_agents[@]}"
 fi
 
 
