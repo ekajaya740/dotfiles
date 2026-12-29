@@ -713,10 +713,14 @@ setup_mise() {
     # omp (oh-my-pi) is not in the mise registry — install via bun
     if ! has_cmd omp; then
         info "installing oh-my-pi (omp) via bun"
+        # Bounded: a registry that stalls mid-download otherwise hangs the whole
+        # install with no output. The harness hooks fail open without omp.
         if has_cmd bun; then
-            bun install -g @oh-my-pi/pi-coding-agent
+            _bounded 300 bun install -g @oh-my-pi/pi-coding-agent \
+                || warn "oh-my-pi install timed out or failed; retry: bun install -g @oh-my-pi/pi-coding-agent"
         else
-            curl -fsSL https://raw.githubusercontent.com/can1357/oh-my-pi/main/scripts/install.sh | sh
+            _bounded 300 bash -c 'curl -fsSL https://raw.githubusercontent.com/can1357/oh-my-pi/main/scripts/install.sh | sh' \
+                || warn "oh-my-pi install timed out or failed"
         fi
     else
         ok "omp already installed"
