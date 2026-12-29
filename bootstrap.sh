@@ -153,6 +153,16 @@ require_sudo() {
     return 1
 }
 
+# as_root <command...> — run with privilege: direct when already root (a
+# root container often has no sudo at all), sudo otherwise.
+as_root() {
+    if [[ $EUID -eq 0 ]]; then
+        "$@"
+    else
+        sudo "$@"
+    fi
+}
+
 # ── clone or update repo ────────────────────────────────────
 ensure_repo() {
     if [[ -d "$DOTFILES_REPO/.git" ]]; then
@@ -237,7 +247,7 @@ install_packages() {
             elif has_cmd yay; then
                 yay -S --noconfirm --needed "${missing[@]}"
             else
-                sudo pacman -S --noconfirm --needed "${missing[@]}"
+                as_root pacman -S --noconfirm --needed "${missing[@]}"
             fi
             ;;
 
@@ -246,8 +256,8 @@ install_packages() {
                 err "sudo required for package installation on Debian/Ubuntu"
                 exit 1
             fi
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq "${missing[@]}"
+            as_root apt-get update -qq
+            as_root apt-get install -y -qq "${missing[@]}"
             ;;
     esac
 }
@@ -316,7 +326,7 @@ install_system_deps() {
 
     # Debian ships fd as `fdfind`; the shell config and the probe expect `fd`.
     if $need_fd && [[ "$PLATFORM" == debian ]] && has_cmd fdfind && ! has_cmd fd; then
-        sudo ln -sf "$(command -v fdfind)" /usr/local/bin/fd 2>/dev/null \
+        as_root ln -sf "$(command -v fdfind)" /usr/local/bin/fd 2>/dev/null \
             || warn "could not link fdfind to fd"
     fi
 }
@@ -619,14 +629,14 @@ setup_zsh_shell() {
     info "setting login shell to $zsh_path (currently ${current:-unknown})"
     if [[ -r /etc/shells ]] && ! grep -qxF "$zsh_path" /etc/shells 2>/dev/null; then
         if require_sudo; then
-            printf '%s\n' "$zsh_path" | sudo tee -a /etc/shells >/dev/null 2>&1 \
+            printf '%s\n' "$zsh_path" | as_root tee -a /etc/shells >/dev/null 2>&1 \
                 || warn "could not add $zsh_path to /etc/shells"
         else
             warn "$zsh_path is not in /etc/shells; add it before changing the shell"
         fi
     fi
 
-    if require_sudo && sudo chsh -s "$zsh_path" "$USER" >/dev/null 2>&1; then
+    if require_sudo && as_root chsh -s "$zsh_path" "$USER" >/dev/null 2>&1; then
         changed=true
     elif chsh -s "$zsh_path" >/dev/null 2>&1; then
         changed=true
