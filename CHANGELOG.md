@@ -49,8 +49,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `--shell` shortcuts and `--all` are gone too: the UI has group toggles, and
   `--only` accepts the same group names. `--sync-only` is only `--stow-only`,
   `--dry-run` is only `--plan`, and `-f`/`--force` (an `--adopt` alias that read
-  like "force installs") is only `--adopt`. Each removed spelling fails with a
-  one-line pointer instead of being ignored.
+  like "force installs") is only `--adopt`. `sync-dotfiles.sh` drops the same
+  spellings: `--only harness` replaces the group shortcuts, and `--all` is
+  gone. Each removed spelling fails with a one-line pointer instead of being
+  ignored.
 
 ### Fixed
 

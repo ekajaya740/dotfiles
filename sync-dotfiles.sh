@@ -12,20 +12,16 @@ DOTFILES="${HOME}/dotfiles"
 command -v stow >/dev/null || { echo "ERROR: stow is not installed"; exit 1; }
 
 # ── package selection ────────────────────────────────────────
-# Same flags as bootstrap.sh. Names and groups come from scripts/packages.sh.
+# Selection flags match bootstrap.sh's line flow. Names and groups come from
+# scripts/packages.sh.
 SELECTION=()
-SELECT_ALL=false
 
 usage() {
     cat <<'EOF'
 Usage: sync-dotfiles.sh [options]
 
   --only LIST    Restow only these packages, comma-separated
-                 e.g. --only omp,pi
-  --harness      Shortcut for the agent harness configs
-  --editor       Shortcut for nvim vim
-  --shell        Shortcut for zsh tmux
-  --all          Restow every package (the default)
+                 e.g. --only omp,pi or --only harness
   --stow-only    Accepted for symmetry with bootstrap.sh; this script only
                  restows, so the flag changes nothing
   -h, --help     Show this help
@@ -42,12 +38,15 @@ while [[ $# -gt 0 ]]; do
             for _p in ${_only[@]+"${_only[@]}"}; do [[ -n "$_p" ]] && SELECTION+=("$_p"); done
             shift 2
             ;;
-        --harness|--editor|--shell) SELECTION+=("${1#--}"); shift ;;
-        --all) SELECT_ALL=true; shift ;;
         # This script only restows; --stow-only is accepted so the same command
         # line works for bootstrap.sh and sync-dotfiles.sh alike.
         --stow-only) shift ;;
-        --sync-only) echo "WARN: --sync-only is now --stow-only" >&2; shift ;;
+        --harness|--editor|--shell)
+            echo "ERROR: $1 is gone: use --only ${1#--}" >&2; exit 1 ;;
+        --all)
+            echo "ERROR: --all is gone: every package is already the default" >&2; exit 1 ;;
+        --sync-only)
+            echo "ERROR: --sync-only is now --stow-only" >&2; exit 1 ;;
         -h|--help) usage; exit 0 ;;
         *) echo "ERROR: unknown flag: $1"; usage >&2; exit 1 ;;
     esac
@@ -68,7 +67,7 @@ source "$DOTFILES/scripts/stow.sh"
 export STOW_ADOPT=0
 
 # Which packages this run should touch.
-if $SELECT_ALL || [[ ${#SELECTION[@]} -eq 0 ]]; then
+if [[ ${#SELECTION[@]} -eq 0 ]]; then
     STOW_SELECTION=("${ALL_PACKAGES[@]}")
 else
     resolved="$(resolve_selection ${SELECTION[@]+"${SELECTION[@]}"})" \

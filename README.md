@@ -52,7 +52,7 @@ pick interactively. A fresh machine can take just the harness configs:
 ```bash
 ./bootstrap.sh --only omp,pi --skip-deps --stow-only   # harness configs only
 ./bootstrap.sh --only harness --stow-only              # group name works too
-./sync-dotfiles.sh --stow-only --harness               # daily sync, harness only
+./sync-dotfiles.sh --stow-only --only harness          # daily sync, harness only
 ```
 
 ### Optional extras

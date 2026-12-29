@@ -160,7 +160,7 @@ If symlinks break or need refresh, prefer the scripts, which apply the correct
 ```bash
 cd ~/dotfiles
 ./sync-dotfiles.sh --stow-only              # restow every package
-./sync-dotfiles.sh --stow-only --harness    # restow only the harness configs
+./sync-dotfiles.sh --stow-only --only harness  # restow only the harness configs
 ./sync-dotfiles.sh --stow-only --only omp,pi
 ```
 

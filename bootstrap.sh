@@ -1005,10 +1005,9 @@ ui_requested() {
     if $NO_UI || $STOW_ONLY || $SKIP_DEPS || $PLAN || $NO_INPUT || $ASSUME_YES; then
         return 1
     fi
-    # The UI is the default on a real terminal with Bash 5. DABT missing is not
-    # a reason to fall back: launch_ui offers to install it once.
-    interactive || return 1
-    find_bash5 >/dev/null 2>&1
+    # A real terminal is the only requirement. Bash 5 and DABT are not gates:
+    # launch_ui offers to install them once, and declining falls back here.
+    interactive
 }
 
 ensure_bash5() {
