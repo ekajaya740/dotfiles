@@ -834,6 +834,11 @@ registers the `claude-code` provider; Claude keeps its own login and tool loop,
 and omp only exchanges prompts with it. That bridge is the default path for
 Claude inside this setup — do not add a second one to another harness.
 
+The `claude` extra also runs `setup_omp_acp`: it checks that the live registry
+carries the `claude-code` provider and that `npx` exists to launch the adapter,
+and says which part is missing. It verifies rather than writes — the registry is
+stowed with `omp`, so a second copy would drift.
+
 ## Pi Coding Agent
 
 Pi is kept deliberately plain: a playground with **one tracked file**, the RTK
@@ -850,6 +855,13 @@ state into this repo. `pi` is in `STOW_NO_FOLDING`.
 
 ## Neovim Plugin Notes
 
+- **Installer checks**: when `nvim` is selected, `setup_neovim` runs a headless
+  `Lazy! sync` (bounded at 900s where `timeout` exists), counts the pinned
+  plugins from `lazy-lock.json`, and audits Mason's `ensure_installed` list —
+  read through lazy's own spec — against
+  `${XDG_DATA_HOME:-~/.local/share}/nvim/mason/packages`. Missing names are
+  printed with the `:MasonInstall` command. Mason packages are never installed
+  implicitly: the configured list is a large download.
 - **Mason**: Use `mason-org/mason.nvim` (renamed from `williamboman/mason.nvim`)
 - **LSP**: LazyVim's built-in LSP stack is used (nvim-lspconfig, mason-lspconfig, nvim-cmp)
 - **Java**: Uses `nvim-java/nvim-java` (wraps jdtls with code actions, DAP, Spring Boot, test runner); NOT managed via Mason/lspconfig

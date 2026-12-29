@@ -105,6 +105,11 @@ update_plan() {
     done
     lines+=("extras (${#on[@]}): $(IFS=' '; echo "${on[*]-}")")
 
+    local nvim_sel=0
+    for pkg in "${STOW_SELECTION[@]}"; do
+        [ "$pkg" = nvim ] && nvim_sel=1
+    done
+
     if [ "${#STOW_SELECTION[@]}" -eq 0 ]; then
         lines+=("")
         lines+=("select at least one package")
@@ -116,7 +121,9 @@ update_plan() {
         lines+=("")
         lines+=("os: $(IFS=' '; echo "${sys[*]-}")")
         lines+=("mise: $(IFS=' '; echo "${mise[*]-}")")
-        lines+=("")
+        if [ "${nvim_sel:-0}" = 1 ]; then
+            lines+=("nvim: Lazy sync + Mason audit")
+        fi
         lines+=("repo → install → stow → machine → verify")
     fi
 

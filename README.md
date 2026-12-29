@@ -87,7 +87,12 @@ packages and extras, then runs this same script in a pane.
 
 `rtk` is not an extra: it installs and refreshes whenever a harness is selected,
 because every harness hook shells out to it. Claude's hooks are initialized with
-the `claude` extra. Extras live in `scripts/extras.sh`.
+the `claude` extra, which also checks omp's ACP registration for `claude-code`.
+Extras live in `scripts/extras.sh`.
+
+Selecting `nvim` also runs a headless `:Lazy sync` and audits the Mason list:
+missing LSP/DAP/linter packages are reported with the `:MasonInstall` command,
+never downloaded implicitly.
 
 Groups (`harness`, `editor`, `shell`) and the package list live in
 `scripts/packages.sh`, shared by both scripts and the CI validator. Selecting a

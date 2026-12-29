@@ -24,6 +24,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `bootstrap.sh --no-input --no-ui` — so installs still have one
   implementation. On Debian and Arch it primes `sudo -v` in the pane first,
   because the engine's `require_sudo` refuses a non-cached credential.
+- **Neovim install checks.** With `nvim` selected, `bootstrap.sh` now runs a
+  headless `:Lazy! sync`, reports the pinned plugin count, and audits Mason's
+  `ensure_installed` list against the packages on disk, naming each missing
+  LSP/DAP/linter and the `:MasonInstall` command. Nothing is downloaded
+  implicitly.
+- **The `claude` extra verifies the omp ACP bridge.** After deploying Claude it
+  checks that the live `agents.json` carries the `claude-code` provider and that
+  `npx` can launch the adapter, instead of assuming the omp side is wired.
 - **One dependency manifest: `scripts/deps.sh`.** Every OS package and mise
   toolchain entry is a row with a category (`required`, `ui`, `system`, `mise`),
   a trigger naming the packages that need it, and the package name for

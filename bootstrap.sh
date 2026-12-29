@@ -449,6 +449,45 @@ deploy_claude() {
     fi
     bash "$DOTFILES_REPO/claude/install.sh" || warn "Claude config merge had errors (non-fatal)"
     refresh_rtk_harnesses claude
+    setup_omp_acp
+}
+
+# Claude is consumed inside omp over ACP, from the registry stowed with omp
+# (~/.omp/agent/extensions/acp/agents.json). This verifies the live file
+# instead of writing a second copy, and names what is missing when it is not
+# usable: the provider entry, or the npx that launches the adapter.
+setup_omp_acp() {
+    local registry="$HOME/.omp/agent/extensions/acp/agents.json"
+
+    if ! selection_includes omp; then
+        info "omp not selected — ACP bridge not deployed; Claude works standalone"
+        return 0
+    fi
+    if [[ ! -f "$registry" ]]; then
+        warn "omp ACP registry missing: $registry (run: stow --no-folding omp)"
+        return 0
+    fi
+
+    if has_cmd python3 && python3 - "$registry" <<'PY'
+import json, sys
+try:
+    doc = json.load(open(sys.argv[1]))
+except Exception as exc:
+    sys.exit(f"registry is not valid JSON: {exc}")
+agents = doc.get("agents") or []
+sys.exit(0 if any(a.get("provider") == "claude-code" for a in agents) else 1)
+PY
+    then
+        ok "omp ACP: claude-code provider registered"
+    else
+        warn "omp ACP: no claude-code provider in $registry"
+    fi
+
+    if has_cmd npx; then
+        ok "omp ACP: adapter launches through npx"
+    else
+        warn "omp ACP: npx missing — install node (mise) or the adapter cannot start"
+    fi
 }
 
 install_lightpanda() {
@@ -783,9 +822,92 @@ setup_arduino() {
 }
 
 # ── neovim post-install ──────────────────────────────────────
+# timeout(1) is GNU/coreutils; macOS ships none. Bound the network-bound
+# steps when a timeout exists so a hung fetch cannot wedge the installer.
+_bounded() {
+    local secs="$1"
+    shift
+    if has_cmd timeout; then
+        timeout "$secs" "$@"
+    elif has_cmd gtimeout; then
+        gtimeout "$secs" "$@"
+    else
+        "$@"
+    fi
+}
+
+# mason_configured_packages — the ensure_installed list from the nvim config,
+# read through lazy's own spec so the lua file stays the single source.
+mason_configured_packages() {
+    local nvim_bin
+    nvim_bin="$(command -v nvim 2>/dev/null || true)"
+    [[ -n "$nvim_bin" ]] || return 1
+    # A first run (no plugin data yet) makes lazy print clone progress on
+    # stdout; keep only lines that are actually package names.
+    _bounded 120 "$nvim_bin" --headless -c 'lua
+local ok, s = pcall(function() return require("lazy.core.config").spec.plugins["mason.nvim"] end)
+if not ok or not s or type(s.opts) ~= "table" then return end
+for _, name in ipairs(s.opts.ensure_installed or {}) do io.write(name, "\n") end' -c qa 2>/dev/null \
+        | grep -E '^[a-z0-9][a-z0-9._-]*$' || true
+}
+
+# mason_report — say which configured LSP/DAP/linter packages Mason has not
+# installed. Installation stays explicit: opening nvim or :MasonInstall.
+mason_report() {
+    local dir="${XDG_DATA_HOME:-$HOME/.local/share}/nvim/mason/packages"
+    local name configured=0 missing=()
+
+    while IFS= read -r name; do
+        [[ -n "$name" ]] || continue
+        configured=$((configured + 1))
+        [[ -d "$dir/$name" ]] || missing+=("$name")
+    done < <(mason_configured_packages || true)
+
+    if [[ $configured -eq 0 ]]; then
+        info "Mason: no ensure_installed list read from the nvim config"
+        return 0
+    fi
+    if [[ ${#missing[@]} -eq 0 ]]; then
+        ok "Mason: all $configured configured packages installed"
+    else
+        # Join explicitly: bootstrap sets IFS to newline/tab, so ${arr[*]}
+        # would print one name per line and wreck the message.
+        local names
+        names="$(IFS=' '; echo "${missing[*]}")"
+        warn "Mason: ${#missing[@]}/$configured configured packages missing: $names"
+        warn "  install them: nvim '+MasonInstall $names' +qa"
+    fi
+}
+
+nvim_plugin_count() {
+    python3 - "$DOTFILES_REPO/nvim/.config/nvim/lazy-lock.json" <<'PY' 2>/dev/null || true
+import json, sys
+print(len(json.load(open(sys.argv[1]))))
+PY
+}
+
 setup_neovim() {
-    # lazy.nvim auto-installs plugins on first launch
-    info "neovim config ready — plugins will auto-install on first :Lazy sync or launch"
+    local nvim_bin count
+    nvim_bin="$(command -v nvim 2>/dev/null || true)"
+    if [[ -z "$nvim_bin" ]]; then
+        warn "nvim not on PATH — skipping plugin sync and the Mason audit"
+        return 0
+    fi
+
+    # lazy.nvim installs/updates every pinned plugin without opening the UI.
+    info "syncing Neovim plugins (headless Lazy sync)"
+    if _bounded 900 "$nvim_bin" --headless "+Lazy! sync" +qa >/dev/null 2>&1; then
+        ok "Neovim plugins synced"
+    else
+        warn "Neovim plugin sync failed or timed out; run :Lazy sync inside nvim"
+    fi
+
+    count="$(nvim_plugin_count)"
+    if [[ -n "$count" ]]; then
+        ok "lazy-lock.json pins $count plugins"
+    fi
+
+    mason_report
 }
 
 
