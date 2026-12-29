@@ -59,18 +59,33 @@ _rtk_harness_present() {
     return 1
 }
 
+# _rtk_bounded <seconds> <command...> — cap a child that may wait on a
+# network registry. macOS has no `timeout`; gtimeout comes with coreutils.
+_rtk_bounded() {
+    local secs="$1"
+    shift
+    if command -v timeout >/dev/null 2>&1; then
+        timeout "$secs" "$@"
+    elif command -v gtimeout >/dev/null 2>&1; then
+        gtimeout "$secs" "$@"
+    else
+        "$@"
+    fi
+}
+
 # _rtk_init_harness <agent> — run `rtk init` for one user-global harness from
 # $HOME. Codex rejects --auto-patch and its global init is non-interactive
-# without it.
+# without it. stdin is /dev/null: rtk reads the terminal when it has one, and
+# under the installer that terminal is the app's PTY, where it waits forever.
 _rtk_init_harness() {
     local agent="$1"
     case "$agent" in
-        opencode) (cd "$HOME" && rtk init --opencode --global --auto-patch) >/dev/null 2>&1 ;;
-        gemini)   (cd "$HOME" && rtk init --gemini --global --auto-patch) >/dev/null 2>&1 ;;
-        codex)    (cd "$HOME" && rtk init --codex --global) >/dev/null 2>&1 ;;
-        copilot)  (cd "$HOME" && rtk init --copilot --global --auto-patch) >/dev/null 2>&1 ;;
-        *)        (cd "$HOME" && rtk init --agent "$agent" --global --auto-patch) >/dev/null 2>&1 ;;
-    esac
+        opencode) (cd "$HOME" && _rtk_bounded 120 rtk init --opencode --global --auto-patch) ;;
+        gemini)   (cd "$HOME" && _rtk_bounded 120 rtk init --gemini --global --auto-patch) ;;
+        codex)    (cd "$HOME" && _rtk_bounded 120 rtk init --codex --global) ;;
+        copilot)  (cd "$HOME" && _rtk_bounded 120 rtk init --copilot --global --auto-patch) ;;
+        *)        (cd "$HOME" && _rtk_bounded 120 rtk init --agent "$agent" --global --auto-patch) ;;
+    esac </dev/null >/dev/null 2>&1
 }
 
 # refresh_rtk_harnesses [agent...] — initialize rtk for the named harnesses
