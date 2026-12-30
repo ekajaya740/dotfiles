@@ -22,7 +22,7 @@ One entry per variable. The entry's **filename** is the variable name, and it
 must be an uppercase shell identifier; the group is yours to choose.
 
 ```bash
-pass insert agents/OPENCODE_API_KEY
+pass insert agents/ORCAROUTER_API_KEY
 ```
 
 - `login/gpg/github` style groups work; `agents/GITHUB_TOKEN` exports
@@ -52,10 +52,10 @@ listed explicitly and one generic-password **item per variable** is read, with
 the item's **service** equal to the variable name:
 
 ```bash
-security add-generic-password -U -a "$USER" -s OPENCODE_API_KEY -w
+security add-generic-password -U -a "$USER" -s ORCAROUTER_API_KEY -w
 
 # ~/.zshenv.local
-export DOTFILES_KEYCHAIN_KEYS=(OPENCODE_API_KEY DEEPSEEK_API_KEY)
+export DOTFILES_KEYCHAIN_KEYS=(ORCAROUTER_API_KEY DEEPSEEK_API_KEY)
 ```
 
 Pass `-T /usr/bin/security` to pin the `security` binary in the item's ACL.
@@ -97,7 +97,7 @@ default rather than a plain value, so an environment override still wins:
 1. Insert it into the store (commands above).
 2. Delete its `export` line from `~/.zshenv.local`.
 3. Start a fresh shell with `exec zsh -l` (or open a new terminal).
-4. Confirm the shell sees it: `print -r -- ${OPENCODE_API_KEY:+set}`.
+4. Confirm the shell sees it: `print -r -- ${ORCAROUTER_API_KEY:+set}`.
 
 Keep the local file for host-specific non-secrets (`PATH`, model URLs) and for
 the store gates.
@@ -115,8 +115,8 @@ security find-generic-password -s MY_VAR -w | wc -c
 
 ## Troubleshooting
 
-- **`401 Invalid credential` from the OpenCode inference gateway.** The harness
-  sent the literal string `OPENCODE_API_KEY` as the bearer: the variable was
+- **`401 Invalid credential` from the OrcaRouter gateway.** The harness
+  sent the literal string `ORCAROUTER_API_KEY` as the bearer: the variable was
   missing from the process environment. A running process cannot gain the
   variable afterwards — a shell reads `.zshenv.local` once at startup, and a
   harness daemon inherits its launcher's environment. `exec zsh -l`, open a new

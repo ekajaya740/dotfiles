@@ -1,20 +1,16 @@
 Models:
-  - opencode/*
+  - orcarouter/*
   - openrouter/*
-# Per-role DeepSeek thinking selectors: off | auto | low | high | max
-# (medium/xhigh fold to high). A role suffix outranks a bundled agent's own
-# thinking-level. The bare opencode/* retry fallback inherits the failing
-# role's selector.
 modelRoles:
-  default: console-ollama-cloud/deepseek-v4.1-flash:auto
-  smol: console-ollama-cloud/deepseek-v4.1-flash:low
-  tiny: console-ollama-cloud/deepseek-v4.1-flash:off
-  plan: console-ollama-cloud/deepseek-v4.1-flash:high
-  commit: console-ollama-cloud/deepseek-v4.1-flash:low
-  slow: console-ollama-cloud/deepseek-v4.1-flash:max
-  task: console-ollama-cloud/deepseek-v4.1-flash:auto
-  advisor: console-ollama-cloud/deepseek-v4.1-flash:high
-  vision: console-ollama-cloud/deepseek-v4.1-flash:low
+  default: orcarouter/deepseek/deepseek-v4.1-flash-1214:auto
+  smol: orcarouter/deepseek/deepseek-v4.1-flash-1214:low
+  tiny: orcarouter/deepseek/deepseek-v4.1-flash-1214:off
+  plan: orcarouter/deepseek/deepseek-v4.1-flash-1214:high
+  commit: orcarouter/deepseek/deepseek-v4.1-flash-1214:low
+  slow: orcarouter/deepseek/deepseek-v4.1-flash-1214:max
+  task: orcarouter/deepseek/deepseek-v4.1-flash-1214:auto
+  advisor: orcarouter/google/gemini-4-neon:high
+  vision: orcarouter/deepseek/deepseek-v4.1-flash-1214:low
   judge: openrouter/liquid/d1.3-ultra
 defaultThinkingLevel: auto
 providers:
@@ -50,16 +46,6 @@ retry:
   maxRetries: 3
   baseDelayMs: 2000
   modelFallback: true
-  # Primary is the Ollama Cloud Console connection; when a request exhausts its
-  # retries, swap the provider and keep the model id: deepseek-v4.1-flash is
-  # declared by both, so this lands on OpenCode Go. The bare `opencode/*` entry
-  # inherits the failing role's thinking tier; pin a `:level` there only if the
-  # fallback should override every role's effort.
-  fallbackChains:
-    "console-ollama-cloud/*":
-      - "opencode/*"
-    judge:
-      - "opencode/jev-1.14"
 async:
   enabled: false
 skills:

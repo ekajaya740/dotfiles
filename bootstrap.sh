@@ -1190,15 +1190,15 @@ main() {
       • Re-run with --plan to see the packages, extras, and phases a run
         would use without changing anything.
 
-      • For OMP, the config assumes the OpenCode Go endpoint.
-        Set OPENCODE_API_KEY either in ~/.zshenv.local or in `pass`:
-          pass insert <group>/OPENCODE_API_KEY
+      • For OMP, the config assumes the OrcaRouter gateway.
+        Set ORCAROUTER_API_KEY either in ~/.zshenv.local or in `pass`:
+          pass insert <group>/ORCAROUTER_API_KEY
         zsh/.zsh-pass-env exports any pass entry whose filename is an
         uppercase env name, so the group is yours to choose.
 
       • On macOS, the login Keychain works too: list the names in
         DOTFILES_KEYCHAIN_KEYS (in ~/.zshenv.local) and add one item each:
-          security add-generic-password -U -a "$USER" -s OPENCODE_API_KEY -w
+          security add-generic-password -U -a "$USER" -s ORCAROUTER_API_KEY -w
         zsh/.zsh-keychain-env fills only what the other sources left empty.
 
       • The installer UI needs Bash 5 and DABT; plain `./bootstrap.sh` opens

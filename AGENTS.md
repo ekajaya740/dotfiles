@@ -106,7 +106,8 @@ It runs, fail-closed:
 4. **Harness invariants** — the settings that make the cheap path cheap, asserted
    by value rather than by shape: omp's seven `skills.enable*` flags all
    `false`, every chat `modelRoles` entry on
-   `console-ollama-cloud/deepseek-v4.1-flash` with an optional
+   `orcarouter/deepseek/deepseek-v4.1-flash-1214` (advisor on
+   `orcarouter/google/gemini-4-neon`) with an optional
    `:auto`/`:off`/`:low`/`:high`/`:max` thinking suffix, `judge` on
    `openrouter/liquid/d1.3-ultra`, `compaction.thresholdTokens = 400000`,
    `title.generator = tiny`, every
@@ -518,33 +519,30 @@ repeated in every worktree.
 
 ### Model Configuration
 
-All chat traffic rides the **Ollama Cloud Console connection** first: the
-OpenAI-compatible endpoint `https://opencode.ai/inference/custom/conn_...`,
-declared as `console-ollama-cloud`, with **OpenCode Go**
-(`https://opencode.ai/inference/go/openai/v1`) kept as the fallback provider.
-The fallback is wired, not just documented: omp's `retry.fallbackChains` maps
-`console-ollama-cloud/*` to `opencode/*` (same model id, another provider).
-Both use `OPENCODE_API_KEY`; Console holds the Ollama credential and injects it
-per request. Models are declared in `omp/.omp/agent/models.yml` and referenced
-as `<provider>/<model-id>`; ids are flat on the wire.
+All chat traffic rides **OrcaRouter**: the OpenAI-compatible endpoint
+`https://api.orcarouter.ai/v1`, declared as `orcarouter`. The upstream provider
+key is attached to the OrcaRouter workspace as a **BYOK connection** in its
+console, so the harness only sends the OrcaRouter personal key
+`ORCAROUTER_API_KEY`. Models are declared in `omp/.omp/agent/models.yml` and
+referenced as `<provider>/<model-id>`; there is no second chat provider.
 
 | Role | Model | Reasoning | Purpose |
 |------|-------|-----------|---------|
-| default | `console-ollama-cloud/deepseek-v4.1-flash` | `auto` | Primary agent |
-| smol | `console-ollama-cloud/deepseek-v4.1-flash` | `low` | Quick/light tasks |
-| tiny | `console-ollama-cloud/deepseek-v4.1-flash` | `off` | Smallest/cheapest jobs |
-| plan | `console-ollama-cloud/deepseek-v4.1-flash` | `high` | Planning & architecture |
-| commit | `console-ollama-cloud/deepseek-v4.1-flash` | `low` | Commit generation |
-| slow | `console-ollama-cloud/deepseek-v4.1-flash` | `max` | Deep reasoning |
-| task | `console-ollama-cloud/deepseek-v4.1-flash` | `auto` | Subagent dispatch |
-| advisor | `console-ollama-cloud/deepseek-v4.1-flash` | `high` | Advice / review |
-| vision | `console-ollama-cloud/deepseek-v4.1-flash` | `low` | Image-capable fallback |
+| default | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `auto` | Primary agent |
+| smol | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `low` | Quick/light tasks |
+| tiny | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `off` | Smallest/cheapest jobs |
+| plan | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `high` | Planning & architecture |
+| commit | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `low` | Commit generation |
+| slow | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `max` | Deep reasoning |
+| task | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `auto` | Subagent dispatch |
+| advisor | `orcarouter/google/gemini-4-neon` | `high` | Advice / review |
+| vision | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `low` | Image-capable fallback |
 | judge | `openrouter/liquid/d1.3-ultra` | — | Typed decisions (eval judge, TTSR, find) |
 
 **Thinking effort is set per role.** DeepSeek V4.1 Flash exposes `low`,
 `high`, and `max` efforts (`medium` and `xhigh` fold to `high`); `off`
 suppresses reasoning, and `auto` lets omp pick the effort per prompt. That
-gives the nine chat roles five selectors rather than one unique level each,
+gives the eight DeepSeek roles five selectors rather than one unique level each,
 so the table assigns them by purpose. Each role's `modelRoles` selector
 carries its tier as a `:auto`/`:off`/`:low`/`:high`/`:max` suffix. `default`
 and `task` use `auto`; `defaultThinkingLevel: auto` in
@@ -555,18 +553,17 @@ spawn. A role suffix outranks a bundled agent's own `thinking-level`, so
 `smol`'s `low` applies to `scout`/`sonic`, while `task`'s `auto` agrees with
 the bundled task worker's default. The default `xhigh` auto ceiling would
 keep DeepSeek's auto at `low`/`high`, so
-`providers.autoThinkingMaxEffort: max` lets the classifier reach `max`. The
-bare `opencode/*` retry fallback inherits the failing role's selector, so
-OpenCode Go runs at the same effort as the role that failed; the `judge`
-chain still falls back to `opencode/jev-1.14`. `judge` is the
-exception: d1.3-ultra decides, it does not chat. It is a Decisions-API model
-on OpenRouter (`/api/alpha/decisions`), which omp reaches through the
-built-in `openrouter` provider and its `openrouter-decisions` wire;
-`models.yml` declares the provider, and omp loads the model from OpenRouter's
-`?output_modalities=decisions` catalog. The key is `OPENROUTER_API_KEY` — in
-`~/.zshenv.local`, a `pass` entry, or a macOS Keychain item of that name. When
-the OpenRouter call fails, `retry.fallbackChains.judge` retries on
-`opencode/jev-1.14` over the `typesafe` wire.
+`providers.autoThinkingMaxEffort: max` lets the classifier reach `max`.
+`advisor` is the one role off DeepSeek: Gemini 4 Neon at `high`.
+`judge` is the exception: d1.3-ultra decides, it does not chat.
+It is a Decisions-API model on OpenRouter (`/api/alpha/decisions`), which omp
+reaches through the built-in `openrouter` provider and its
+`openrouter-decisions` wire; `models.yml` declares the provider, and omp loads
+the model from OpenRouter's `?output_modalities=decisions` catalog. The key is
+`OPENROUTER_API_KEY` — in `~/.zshenv.local`, a `pass` entry, or a macOS
+Keychain item of that name. It has no fallback: OrcaRouter's catalog carries
+no `liquid/d1.3-ultra`, so a failed judge call fails the judgment instead of
+silently swapping in a chat model.
 
 **This table mirrors `modelRoles` in `omp/.omp/agent/config.yml` — that file is the
 source of truth.** Update this table in the same commit as any `modelRoles`
@@ -574,39 +571,45 @@ change, or it drifts. `scripts/validate.sh` now fails if a role names a provider
 that `models.yml` does not declare, which is what a stale provider name
 would do.
 
-Set `OPENCODE_API_KEY` either in `~/.zshenv.local`, as a `pass` entry named
-`OPENCODE_API_KEY`, or — on macOS — as a Keychain item whose service is
-`OPENCODE_API_KEY`. `zsh/.zsh-pass-env` and `zsh/.zsh-keychain-env` fill any
-unset variable from those stores; precedence is `~/.zshenv.local`, then `pass`,
-then the Keychain.
+Set `ORCAROUTER_API_KEY` either in `~/.zshenv.local`, as a `pass` entry of that
+name, or — on macOS — as a Keychain item whose service is the variable name.
+`zsh/.zsh-pass-env` and `zsh/.zsh-keychain-env` fill any unset variable from
+those stores; precedence is `~/.zshenv.local`, then `pass`, then the Keychain.
 
 Pi is a playground harness: it carries no tracked model or MCP config, only the
 RTK throughput extension. Claude Code keeps Anthropic's own API and login.
 
-### Console BYOK
+### OrcaRouter BYOK
 
-`console-ollama-cloud` in `omp/.omp/agent/models.yml` routes through an
-OpenCode Console **provider connection** (`https://opencode.ai/inference/custom/conn_...`), not the Go
-endpoint. Console stores the Ollama Cloud credential and adds it per request, so
-the harnesses only send `OPENCODE_API_KEY`; no `OLLAMA_API_KEY` is needed. The
-provider id is not `ollama-cloud` on purpose — omp ships a built-in provider by
-that name, and a `models.yml` entry for it overrides the base URL for its whole
-catalog, including models the connection has disabled.
+`orcarouter` in `omp/.omp/agent/models.yml` is the ordinary OrcaRouter
+endpoint. BYOK lives on the OrcaRouter side: an Admin or Owner attaches the
+upstream provider key at `orcarouter.ai/console/byok`, and the request keeps
+the same endpoint, model id and logs while the provider bills that key
+directly. A key for a provider OrcaRouter routes to itself serves its
+OrcaRouter models by default; a custom OpenAI-compatible endpoint, or a
+provider OrcaRouter does not route, serves only the models imported from that
+account, under the provider's own ids. Either way the harness holds only
+`ORCAROUTER_API_KEY` — no upstream provider key is ever written here.
 
-The connection's enabled chat models are listed by hand because Console exposes
-no catalog file; `clef:27b` is a decision model and is omitted. Every omp role
-points at `console-ollama-cloud/deepseek-v4.1-flash`; `opencode-go` remains the
-declared fallback. The gateway reports an *estimated* per-request price, so the `cost`
-blocks are zero rather than a list price this repo cannot know.
+omp cannot fetch a custom provider's models, so the two ids this repo rides are
+declared by hand: `deepseek/deepseek-v4.1-flash-1214` (useRouterPlus) and
+`google/gemini-4-neon`. The DeepSeek window and prices are the public catalog's
+(`GET https://api.orcarouter.ai/v1/models`, no key required), per million
+tokens. Neon is not in that catalog: it is declared from its published list
+price ($3 input / $15 output / $0.15 cache read per million, 1M window) and
+resolves only if a BYOK connection imports it — a workspace-only import never
+falls back to platform capacity. Which key serves a model is OrcaRouter's
+decision (allowed models plus sort order). BYOK traffic pays OrcaRouter's
+platform fee (0% during the introductory period) on top of the provider's own
+invoice.
 
 A key added to `~/.zshenv.local` reaches only processes started afterwards.
 A shell reads the file once at startup, so a terminal opened before the edit
 keeps the old environment: launching omp from it — even as a new session —
-resolves the `apiKey: OPENCODE_API_KEY` entry to the literal name, and the
-gateway answers `401 Invalid credential` (a missing key would say
-`A credential is required`). Run `exec zsh -l` in that terminal, or open a new
-one, before starting omp. GUI launches read the compositor's environment, so
-export the key there if they must see it too.
+resolves the `apiKey: ORCAROUTER_API_KEY` entry to the literal name, and the
+gateway answers `401`. Run `exec zsh -l` in that terminal, or open a new one,
+before starting omp. GUI launches read the compositor's environment, so export
+the key there if they must see it too.
 
 ### Update OMP config
 
@@ -736,9 +739,9 @@ guardrails. It is *not* a chat model, so nothing here goes in `models.yml`.
 **Backend: OrcaRouter SystemOne, currently dormant.** OrcaRouter exposes Jev
 1.14 as the model id `typesafe/jev-1.14` on
 `POST https://api.orcarouter.ai/v1/systemone`. The tracked row keeps that
-recipe but ships `enabled: false`, because every chat call now goes to the
-OpenCode Go endpoint and that endpoint does not serve SystemOne; re-enable it
-only with an OrcaRouter key and `JEV_PROVIDER=compatible`,
+recipe but ships `enabled: false` — nothing in this repo calls it yet, even
+though chat traffic now goes to OrcaRouter, which does serve SystemOne.
+Re-enable it with an OrcaRouter key and `JEV_PROVIDER=compatible`,
 `JEV_API_BASE_URL` as listed there, `JEV_MCP_MODEL=typesafe/jev-1.14`, and
 `JEV_API_KEY={env:ORCAROUTER_API_KEY}`.
 
@@ -915,25 +918,40 @@ Rules:
 - Mark intentional simplifications with a `ponytail:` comment.
 - Not lazy about: understanding the problem, input validation, error handling, security, accessibility.
 
+### Comments
+
+A comment says what the code cannot: a reason, an invariant, an external fact, a
+trap. Everything else is noise.
+
+- No what-comments. `# increment counter` above `i++` costs the reader time.
+- No narration. Not the edit history, not what just changed, not "now uses".
+- No copy of the docs. If this file or a design note already says it, link or
+  delete.
+- No filler. No "note that", "this ensures", "simply", no restating the
+  function name, no paragraph where a name would do.
+- Delete first. A better name, a smaller function, or a typed signature removes
+  the need for the comment.
+- One fact, one place. The comment sits at the thing that owns the fact.
+
 ## Machine-Specific Setup
 
 After stowing, run these on each new machine:
 
 ```bash
-# Set the OpenCode Go key (all AI model traffic)
-export OPENCODE_API_KEY="your-key"   # add to ~/.zshenv.local
+# Set the gateway key (all AI model traffic)
+export ORCAROUTER_API_KEY="your-key"   # add to ~/.zshenv.local
 ```
 
 Or skip the plaintext file entirely: `zsh/.zsh-pass-env` fills every variable
-the local file did not set from `pass`, so a
-`pass insert <group>/OPENCODE_API_KEY` is enough.
+the local file did not set from `pass`, so
+`pass insert <group>/ORCAROUTER_API_KEY` is enough.
 
 On macOS the Keychain works the same way: list the variable names in
 `DOTFILES_KEYCHAIN_KEYS` (in `~/.zshenv.local`) and add one item per name:
 
 ```bash
-security add-generic-password -U -a "$USER" -s OPENCODE_API_KEY -w
-export DOTFILES_KEYCHAIN_KEYS=(OPENCODE_API_KEY)   # ~/.zshenv.local
+security add-generic-password -U -a "$USER" -s ORCAROUTER_API_KEY -w
+export DOTFILES_KEYCHAIN_KEYS=(ORCAROUTER_API_KEY)   # ~/.zshenv.local
 ```
 
 `zsh/.zsh-keychain-env` reads them only where the local file and `pass` left a

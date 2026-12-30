@@ -39,10 +39,10 @@ Two cases need more than a list entry:
   `~/.claude/settings.json` and `~/.claude.json` in place, so `claude/install.sh`
   merges the tracked copies into them instead of linking.
 - **The AI gateway** is outside entirely, not just untracked. The repo reaches
-  OpenCode Go by URL only (`models.yml` points at
-  `https://opencode.ai/inference/go/openai/v1`); it is a hosted service, so there is no
+  OrcaRouter by URL only (`models.yml` points at
+  `https://api.orcarouter.ai/v1`); it is a hosted service, so there is no
   listener config, service unit, or settings snapshot that could be tracked at
-  all — the account's settings live in its console.
+  all — the workspace's settings live in its console.
 
 ## The one store two harnesses share
 
@@ -77,7 +77,7 @@ To bring a piece in from `LOCAL-CONFIG.md`:
 
 1. **De-host it.** Move host-specific values into a globbed snippet (nginx), a
    template with placeholders (`mcp.json.template`), or an env var reference
-   (`apiKeyEnv: OPENCODE_API_KEY`). A literal secret, address, or absolute
+   (`apiKeyEnv: ORCAROUTER_API_KEY`). A literal secret, address, or absolute
    home path is the blocker, not the file itself.
 2. **Pick the owner.** Add the file under the package whose destination it maps
    to; if a new package, add it to `ALL_PACKAGES` in `scripts/packages.sh`.

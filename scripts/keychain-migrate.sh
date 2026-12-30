@@ -7,7 +7,7 @@
 # variable name, which is exactly what zsh/.zsh-keychain-env reads. The
 # rewritten file keeps only non-secret lines plus the names and the gate:
 #
-#   export DOTFILES_KEYCHAIN_KEYS=(OPENCODE_API_KEY DEEPSEEK_API_KEY)
+#   export DOTFILES_KEYCHAIN_KEYS=(ORCAROUTER_API_KEY DEEPSEEK_API_KEY)
 #   export DOTFILES_KEYCHAIN_ENV=always
 #
 #   ./scripts/keychain-migrate.sh            # move every export line
