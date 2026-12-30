@@ -528,13 +528,13 @@ referenced as `<provider>/<model-id>`; there is no second chat provider.
 
 | Role | Model | Reasoning | Purpose |
 |------|-------|-----------|---------|
-| default | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `auto` | Primary agent |
+| default | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `high` | Primary agent |
 | smol | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `low` | Quick/light tasks |
 | tiny | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `off` | Smallest/cheapest jobs |
 | plan | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `high` | Planning & architecture |
 | commit | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `low` | Commit generation |
-| slow | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `max` | Deep reasoning |
-| task | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `auto` | Subagent dispatch |
+| slow | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `high` | Deep reasoning |
+| task | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `high` | Subagent dispatch |
 | advisor | `orcarouter/google/gemini-4-neon` | `high` | Advice / review |
 | vision | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `low` | Image-capable fallback |
 | judge | `openrouter/liquid/d1.3-ultra` | — | Typed decisions (eval judge, TTSR, find) |
@@ -544,26 +544,27 @@ referenced as `<provider>/<model-id>`; there is no second chat provider.
 suppresses reasoning, and `auto` lets omp pick the effort per prompt. That
 gives the eight DeepSeek roles five selectors rather than one unique level each,
 so the table assigns them by purpose. Each role's `modelRoles` selector
-carries its tier as a `:auto`/`:off`/`:low`/`:high`/`:max` suffix. `default`
-and `task` use `auto`; `defaultThinkingLevel: auto` in
-`omp/.omp/agent/config.yml` makes new sessions start on auto and unpinned
-models inherit it. The bundled `task` worker already defaults to `auto`, and
-the classifier reads the delegated assignment or its `solutionSpace` per
-spawn. A role suffix outranks a bundled agent's own `thinking-level`, so
-`smol`'s `low` applies to `scout`/`sonic`, while `task`'s `auto` agrees with
-the bundled task worker's default. The default `xhigh` auto ceiling would
-keep DeepSeek's auto at `low`/`high`, so
-`providers.autoThinkingMaxEffort: max` lets the classifier reach `max`.
-`advisor` is the one role off DeepSeek: Gemini 4 Neon at `high`.
-`judge` is the exception: d1.3-ultra decides, it does not chat.
-It is a Decisions-API model on OpenRouter (`/api/alpha/decisions`), which omp
-reaches through the built-in `openrouter` provider and its
-`openrouter-decisions` wire; `models.yml` declares the provider, and omp loads
-the model from OpenRouter's `?output_modalities=decisions` catalog. The key is
-`OPENROUTER_API_KEY` — in `~/.zshenv.local`, a `pass` entry, or a macOS
-Keychain item of that name. It has no fallback: OrcaRouter's catalog carries
-no `liquid/d1.3-ultra`, so a failed judge call fails the judgment instead of
-silently swapping in a chat model.
+carries its tier as a `:auto`/`:off`/`:low`/`:high`/`:max` suffix. The
+workhorse roles (`default`, `task`, `slow`) are pinned at `high`, and
+`defaultThinkingLevel: high` in `omp/.omp/agent/config.yml` makes new
+sessions start there. `max` is deliberately unused: the four cheap roles
+(`smol`, `tiny`, `commit`, `vision`) stay at `low`/`off` because titles,
+commit messages and metadata are not conversations, and paying `max` on the
+workhorse roles bought no quality the roles needed. A role suffix outranks a
+bundled agent's own `thinking-level`, so `smol`'s `low` applies to
+`scout`/`sonic` and `task`'s `high` outranks the bundled worker's default.
+`providers.autoThinkingMaxEffort: high` caps the classifier at the same
+level, so `auto` on an unpinned model cannot climb to `max`. `advisor` is the
+one role off DeepSeek: Gemini 4 Neon at `high`. `judge` is the exception:
+d1.3-ultra decides, it does not chat. It is a Decisions-API model
+on OpenRouter (`/api/alpha/decisions`), which omp reaches through the
+built-in `openrouter` provider and its `openrouter-decisions` wire;
+`models.yml` declares the provider, and omp loads the model from OpenRouter's
+`?output_modalities=decisions` catalog. The key is `OPENROUTER_API_KEY` — in
+`~/.zshenv.local`, a `pass` entry, or a macOS Keychain item of that name. It
+has no fallback: OrcaRouter's catalog carries no `liquid/d1.3-ultra`, so a
+failed judge call fails the judgment instead of silently swapping in a chat
+model.
 
 **This table mirrors `modelRoles` in `omp/.omp/agent/config.yml` — that file is the
 source of truth.** Update this table in the same commit as any `modelRoles`
