@@ -9,7 +9,7 @@ modelRoles:
   commit: orcarouter/deepseek/deepseek-v4.1-flash-1214:low
   slow: orcarouter/deepseek/deepseek-v4.1-flash-1214:high
   task: orcarouter/deepseek/deepseek-v4.1-flash-1214:high
-  advisor: orcarouter/google/gemini-4-neon:high
+  advisor: orcarouter/deepseek/deepseek-v4.1-flash-1214:high
   vision: orcarouter/deepseek/deepseek-v4.1-flash-1214:low
   judge: openrouter/liquid/d1.3-ultra
 defaultThinkingLevel: high

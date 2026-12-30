@@ -106,8 +106,7 @@ It runs, fail-closed:
 4. **Harness invariants** — the settings that make the cheap path cheap, asserted
    by value rather than by shape: omp's seven `skills.enable*` flags all
    `false`, every chat `modelRoles` entry on
-   `orcarouter/deepseek/deepseek-v4.1-flash-1214` (advisor on
-   `orcarouter/google/gemini-4-neon`) with an optional
+   `orcarouter/deepseek/deepseek-v4.1-flash-1214` with an optional
    `:auto`/`:off`/`:low`/`:high`/`:max` thinking suffix, `judge` on
    `openrouter/liquid/d1.3-ultra`, `compaction.thresholdTokens = 400000`,
    `title.generator = tiny`, every
@@ -535,7 +534,7 @@ referenced as `<provider>/<model-id>`; there is no second chat provider.
 | commit | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `low` | Commit generation |
 | slow | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `high` | Deep reasoning |
 | task | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `high` | Subagent dispatch |
-| advisor | `orcarouter/google/gemini-4-neon` | `high` | Advice / review |
+| advisor | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `high` | Advice / review |
 | vision | `orcarouter/deepseek/deepseek-v4.1-flash-1214` | `low` | Image-capable fallback |
 | judge | `openrouter/liquid/d1.3-ultra` | — | Typed decisions (eval judge, TTSR, find) |
 
@@ -554,9 +553,8 @@ workhorse roles bought no quality the roles needed. A role suffix outranks a
 bundled agent's own `thinking-level`, so `smol`'s `low` applies to
 `scout`/`sonic` and `task`'s `high` outranks the bundled worker's default.
 `providers.autoThinkingMaxEffort: high` caps the classifier at the same
-level, so `auto` on an unpinned model cannot climb to `max`. `advisor` is the
-one role off DeepSeek: Gemini 4 Neon at `high`. `judge` is the exception:
-d1.3-ultra decides, it does not chat. It is a Decisions-API model
+level, so `auto` on an unpinned model cannot climb to `max`. `judge` is the
+exception: d1.3-ultra decides, it does not chat. It is a Decisions-API model
 on OpenRouter (`/api/alpha/decisions`), which omp reaches through the
 built-in `openrouter` provider and its `openrouter-decisions` wire;
 `models.yml` declares the provider, and omp loads the model from OpenRouter's
@@ -592,17 +590,13 @@ provider OrcaRouter does not route, serves only the models imported from that
 account, under the provider's own ids. Either way the harness holds only
 `ORCAROUTER_API_KEY` — no upstream provider key is ever written here.
 
-omp cannot fetch a custom provider's models, so the two ids this repo rides are
-declared by hand: `deepseek/deepseek-v4.1-flash-1214` (useRouterPlus) and
-`google/gemini-4-neon`. The DeepSeek window and prices are the public catalog's
+omp cannot fetch a custom provider's models, so the one id this repo rides is
+declared by hand: `deepseek/deepseek-v4.1-flash-1214`, served by useRouterPlus.
+Its window and prices are the public catalog's
 (`GET https://api.orcarouter.ai/v1/models`, no key required), per million
-tokens. Neon is not in that catalog: it is declared from its published list
-price ($3 input / $15 output / $0.15 cache read per million, 1M window) and
-resolves only if a BYOK connection imports it — a workspace-only import never
-falls back to platform capacity. Which key serves a model is OrcaRouter's
-decision (allowed models plus sort order). BYOK traffic pays OrcaRouter's
-platform fee (0% during the introductory period) on top of the provider's own
-invoice.
+tokens. Which key serves a model is OrcaRouter's decision (allowed models plus
+sort order). BYOK traffic pays OrcaRouter's platform fee (0% during the
+introductory period) on top of the provider's own invoice.
 
 A key added to `~/.zshenv.local` reaches only processes started afterwards.
 A shell reads the file once at startup, so a terminal opened before the edit

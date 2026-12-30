@@ -184,14 +184,12 @@ else:
                             'host, so it is pure prefix cost' % pattern)
     roles = cfg.get('modelRoles') or {}
     # All roles share one DeepSeek id; pin it by value.
-    chat_role_model = 'orcarouter/deepseek/deepseek-v4.1-flash-1214'
-    expected_role_models = {'advisor': 'orcarouter/google/gemini-4-neon'}
+    expected_role_model = 'orcarouter/deepseek/deepseek-v4.1-flash-1214'
     role_thinking_levels = ('auto', 'off', 'low', 'high', 'max')
     for role in ('default', 'smol', 'tiny', 'plan', 'commit', 'slow',
                  'task', 'advisor', 'vision'):
         selector = str(roles.get(role, ''))
         model, _, level = selector.partition(':')
-        expected_role_model = expected_role_models.get(role, chat_role_model)
         if model != expected_role_model or (level and level not in role_thinking_levels):
             problems.append(
                 'omp modelRoles.%s must point at %s with an optional '
