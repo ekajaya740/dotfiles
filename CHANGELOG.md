@@ -8,6 +8,15 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.22.1] - 2026-12-30
+
+### Fixed
+
+- **The advisor runs on DeepSeek again.** OrcaRouter answers
+  `404 model_not_found` for `google/gemini-4-neon`, so `modelRoles.advisor`
+  points at `deepseek/deepseek-v4.1-flash-1214` and the Neon entry is removed.
+  Every chat role now shares that one id, pinned by `scripts/validate.sh`.
+
 ## [1.22.0] - 2026-12-30
 
 ### Changed
@@ -20,16 +29,18 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   holds only the OrcaRouter personal key. Every chat role rides
   `deepseek/deepseek-v4.1-flash-1214`, whose window (1,048,576) and prices
   ($0.15/$0.60/$0.003 per million) are the public catalog's.
-- **Every role rides DeepSeek.** `modelRoles.advisor` moved onto
-  `deepseek/deepseek-v4.1-flash-1214` after OrcaRouter answered
-  `404 model_not_found` for `google/gemini-4-neon`; the Neon entry is gone.
+- **The advisor rides Gemini 4 Neon.** `orcarouter/google/gemini-4-neon`
+  ($3/$15/$0.15 per million, 1M window) is declared and
+  `modelRoles.advisor` points at it. Neon is not in OrcaRouter's public
+  catalog, so it resolves only when a BYOK connection imports it; omp declares
+  it because a custom provider has no catalog to fetch.
 - **The judge rides OpenRouter alone.** `modelRoles.judge` is
   `openrouter/liquid/d1.3-ultra`; the `opencode/jev-1.14` fallback and its
   `typesafe` model entry are gone, and OrcaRouter carries no
   `liquid/d1.3-ultra`, so a decision call that fails must not be answered by a
   chat model.
 - **Docs, validation and the install hint follow.** `scripts/validate.sh` pins
-  the DeepSeek id, the OMP section of `AGENTS.md`
+  every chat role to one DeepSeek id, the OMP section of `AGENTS.md`
   documents the OrcaRouter BYOK flow, `README.md` and `LOCAL-CONFIG.md` name
   the gateway, and the bootstrap next-steps message asks for
   `ORCAROUTER_API_KEY`.
