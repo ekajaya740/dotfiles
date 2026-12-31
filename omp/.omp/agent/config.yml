@@ -47,6 +47,10 @@ retry:
   maxRetries: 3
   baseDelayMs: 2000
   modelFallback: true
+  # The pinned 1214 snapshot falls back to the rolling V4.1 Flash alias.
+  fallbackChains:
+    "orcarouter/deepseek/deepseek-v4.1-flash-1214":
+      - "orcarouter/deepseek/deepseek-v4.1-flash"
 async:
   enabled: false
 skills:

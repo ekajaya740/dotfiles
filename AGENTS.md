@@ -108,7 +108,9 @@ It runs, fail-closed:
    `false`, every chat `modelRoles` entry on
    `orcarouter/deepseek/deepseek-v4.1-flash-1214` with an optional
    `:auto`/`:off`/`:low`/`:high`/`:max` thinking suffix, `judge` on
-   `openrouter/liquid/d1.3-ultra`, `compaction.thresholdTokens = 400000`,
+   `openrouter/liquid/d1.3-ultra`, `retry.fallbackChains` mapping
+   `orcarouter/deepseek/deepseek-v4.1-flash-1214` onto
+   `orcarouter/deepseek/deepseek-v4.1-flash`, `compaction.thresholdTokens = 400000`,
    `title.generator = tiny`, every
    provider in `models.yml` carrying a positive `contextWindow` and a complete
    four-key `cost` block (`input`/`output`/`cacheRead`/`cacheWrite`). The
@@ -564,6 +566,13 @@ has no fallback: OrcaRouter's catalog carries no `liquid/d1.3-ultra`, so a
 failed judge call fails the judgment instead of silently swapping in a chat
 model.
 
+**Retry falls over to the rolling alias.** `retry.fallbackChains` in
+`omp/.omp/agent/config.yml` maps `orcarouter/deepseek/deepseek-v4.1-flash-1214`
+onto `orcarouter/deepseek/deepseek-v4.1-flash`: a failed 1214 request retries
+on the unpinned V4.1 Flash alias, which `models.yml` declares with the same
+1M window and prices. The key is the model selector, not a role, so the judge
+and any other model stay outside the chain.
+
 **This table mirrors `modelRoles` in `omp/.omp/agent/config.yml` — that file is the
 source of truth.** Update this table in the same commit as any `modelRoles`
 change, or it drifts. `scripts/validate.sh` now fails if a role names a provider
@@ -590,9 +599,11 @@ provider OrcaRouter does not route, serves only the models imported from that
 account, under the provider's own ids. Either way the harness holds only
 `ORCAROUTER_API_KEY` — no upstream provider key is ever written here.
 
-omp cannot fetch a custom provider's models, so the one id this repo rides is
-declared by hand: `deepseek/deepseek-v4.1-flash-1214`, served by useRouterPlus.
-Its window and prices are the public catalog's
+omp cannot fetch a custom provider's models, so the ids this repo rides are
+declared by hand: `deepseek/deepseek-v4.1-flash-1214` (the pinned primary every
+chat role uses, served by useRouterPlus) and `deepseek/deepseek-v4.1-flash`
+(the rolling alias it falls back to). Both windows and prices are the public
+catalog's
 (`GET https://api.orcarouter.ai/v1/models`, no key required), per million
 tokens. Which key serves a model is OrcaRouter's decision (allowed models plus
 sort order). BYOK traffic pays OrcaRouter's platform fee (0% during the

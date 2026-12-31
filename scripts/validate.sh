@@ -202,6 +202,20 @@ else:
         problems.append('omp modelRoles.judge must point at '
                         'openrouter/liquid/d1.3-ultra (got %r)'
                         % (roles.get('judge'),))
+    # A failed 1214 request retries on the rolling V4.1 Flash alias. The key is
+    # the model selector, so no other model inherits the chain.
+    retry = cfg.get('retry') or {}
+    chains = retry.get('fallbackChains') or {}
+    expected_fallback = ['orcarouter/deepseek/deepseek-v4.1-flash']
+    fallback_key = 'orcarouter/deepseek/deepseek-v4.1-flash-1214'
+    if retry.get('modelFallback') is not True:
+        problems.append('omp retry.modelFallback must be true - the 1214 '
+                        'fallback chain only runs with model fallback on')
+    if chains.get(fallback_key) != expected_fallback:
+        problems.append('omp retry.fallbackChains.%s must be %s (got %r)'
+                        % (fallback_key,
+                           ', '.join(expected_fallback),
+                           chains.get(fallback_key)))
     threshold = (cfg.get('compaction') or {}).get('thresholdTokens')
     if threshold != 400000:
         problems.append('omp compaction.thresholdTokens must be 400000 '

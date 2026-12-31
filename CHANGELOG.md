@@ -8,6 +8,18 @@ notes — see [AGENTS.md](./AGENTS.md#releases).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.23.0] - 2026-12-31
+
+### Changed
+
+- **The 1214 chat model falls back to the rolling V4.1 Flash alias.**
+  `omp/.omp/agent/models.yml` also declares `deepseek/deepseek-v4.1-flash`
+  (same 1M window and $0.15/$0.60/$0.003 per-million prices as the pinned
+  1214 snapshot), and `retry.fallbackChains` maps
+  `orcarouter/deepseek/deepseek-v4.1-flash-1214` onto it. The key is a model
+  selector, so the judge stays outside the chain. `scripts/validate.sh` pins
+  the fallback and the OMP section of `AGENTS.md` documents it.
+
 ## [1.22.1] - 2026-12-30
 
 ### Fixed
